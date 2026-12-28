@@ -1,0 +1,61 @@
+{
+  "device": "NVIDIA H20",
+  "iters": 20,
+  "note": "Indexer-level end-to-end: quantized Q/K inputs to Top-K output; model projections, RoPE, cache insertion, scheduler, and HTTP are excluded. speedup > 1 means two-stage is faster.",
+  "onestage_fold_requested": true,
+  "onestage_version": "onestage-fold-v1",
+  "prefill": {
+    "baseline_ms": {
+      "max_ms": 6.773407936096191,
+      "mean_ms": 6.713481545448303,
+      "median_ms": 6.711503982543945,
+      "min_ms": 6.686880111694336,
+      "p90_ms": 6.7302398681640625
+    },
+    "budget": 512,
+    "capture": "synthetic(rows=8192, entries=16384)",
+    "dim": 128,
+    "entries": 16384,
+    "final_topk_kernel": "auto-production",
+    "heads": 64,
+    "legacy_s2skip_ms": {
+      "max_ms": 1.1536320447921753,
+      "mean_ms": 1.142868798971176,
+      "median_ms": 1.1416640281677246,
+      "min_ms": 1.139296054840088,
+      "p90_ms": 1.1470400094985962
+    },
+    "local_candidate_interface": "stage1-topb-int32-local",
+    "onestage_fold_vs_legacy_set_equal_all_rows": true,
+    "rows": 8192,
+    "s2skip_impl": "sharded-fp16(d=32,h=8,w=4)",
+    "s2skip_vs_baseline_recall": 0.58154296875,
+    "speedup_onestage_fold_vs_legacy_s2skip": 1.1801657634352845,
+    "speedup_s2skip_vs_baseline": 6.93784425709722,
+    "speedup_s2skip_vs_twostage": 1.4184349898914816,
+    "speedup_twostage_vs_baseline": 4.891196499339039,
+    "stage2_kernel": "triton-ready(dot=fp8)",
+    "topb_kernel": "production",
+    "topk": 512,
+    "twostage_ms": {
+      "max_ms": 1.3847359418869019,
+      "mean_ms": 1.3742975831031798,
+      "median_ms": 1.3721599578857422,
+      "min_ms": 1.3661119937896729,
+      "p90_ms": 1.3819199800491333
+    },
+    "twostage_s2skip_ms": {
+      "max_ms": 0.9826239943504333,
+      "mean_ms": 0.9682976007461548,
+      "median_ms": 0.9673759937286377,
+      "min_ms": 0.9635519981384277,
+      "p90_ms": 0.9700800180435181
+    },
+    "twostage_vs_baseline_recall": 0.58154296875
+  },
+  "stage2_triton_status": "triton-ready(dot=auto-not-yet-launched)",
+  "topb_status": "production-ready",
+  "torch": "2.11.0+cu130",
+  "triton_status": "triton-ready(rm=1,m=64,n=128,w=4,s=2,fold=sharded(d=32,h=8,w=4))",
+  "warmup": 3
+}

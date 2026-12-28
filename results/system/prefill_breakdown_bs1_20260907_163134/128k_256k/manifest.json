@@ -1,0 +1,15 @@
+{
+  "model": "${MODEL_PATH}",
+  "workloads": [
+    {
+      "input_len": 131072,
+      "batch_size": 1
+    },
+    {
+      "input_len": 262144,
+      "batch_size": 1
+    }
+  ],
+  "output_len": 16,
+  "profile_decode_tokens": 16
+}

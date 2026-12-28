@@ -1,0 +1,248 @@
+{
+  "status": "passed",
+  "capture_run_id": "8530de2b39311b2cc793740bce742e1299914dbbd80ea6a65dc3767aca4567f7",
+  "capture_manifest_sha256": "e665c6fd5adc577379aefc093ab6678f76e241cc2cea61174611ec38bef0245a",
+  "analysis_code_sha256": "e9a721f12b54e9c0df9a1729b963a20dcf96345ddfdf5eb347fa23bd8fa88d9f",
+  "n_query_layers": 12528,
+  "n_prompts": 12,
+  "selection": "visible_blocks > 4096; same rows for every B",
+  "ground_truth": "native Top-512 block IDs, ordered by native score descending; ties by block ID",
+  "sanity": {
+    "mean": 0.9999996881984355,
+    "minimum": 0.998046875,
+    "max_relative_l2": 1.497131165706378e-7,
+    "max_shapley_sum_residual": 5.551115123125783e-17
+  },
+  "rank_buckets": [
+    {
+      "B_blocks": 512,
+      "rank_low": 1,
+      "rank_high": 32,
+      "n_query_layers": 12528,
+      "gt_count": 400896,
+      "proposal_recall": 0.9736290708812261,
+      "final_recall": 0.9736290708812261
+    },
+    {
+      "B_blocks": 512,
+      "rank_low": 33,
+      "rank_high": 64,
+      "n_query_layers": 12528,
+      "gt_count": 400896,
+      "proposal_recall": 0.9498199034163474,
+      "final_recall": 0.9498199034163474
+    },
+    {
+      "B_blocks": 512,
+      "rank_low": 65,
+      "rank_high": 128,
+      "n_query_layers": 12528,
+      "gt_count": 801792,
+      "proposal_recall": 0.9354258959929758,
+      "final_recall": 0.9354258959929758
+    },
+    {
+      "B_blocks": 512,
+      "rank_low": 129,
+      "rank_high": 256,
+      "n_query_layers": 12528,
+      "gt_count": 1603584,
+      "proposal_recall": 0.9034830729166666,
+      "final_recall": 0.9034830729166666
+    },
+    {
+      "B_blocks": 512,
+      "rank_low": 257,
+      "rank_high": 512,
+      "n_query_layers": 12528,
+      "gt_count": 3207168,
+      "proposal_recall": 0.7743432835448595,
+      "final_recall": 0.7743432835448595
+    },
+    {
+      "B_blocks": 1024,
+      "rank_low": 1,
+      "rank_high": 32,
+      "n_query_layers": 12528,
+      "gt_count": 400896,
+      "proposal_recall": 0.9896132662835249,
+      "final_recall": 0.9896132662835249
+    },
+    {
+      "B_blocks": 1024,
+      "rank_low": 33,
+      "rank_high": 64,
+      "n_query_layers": 12528,
+      "gt_count": 400896,
+      "proposal_recall": 0.9755722182311622,
+      "final_recall": 0.9755722182311622
+    },
+    {
+      "B_blocks": 1024,
+      "rank_low": 65,
+      "rank_high": 128,
+      "n_query_layers": 12528,
+      "gt_count": 801792,
+      "proposal_recall": 0.9668118414750958,
+      "final_recall": 0.9668118414750958
+    },
+    {
+      "B_blocks": 1024,
+      "rank_low": 129,
+      "rank_high": 256,
+      "n_query_layers": 12528,
+      "gt_count": 1603584,
+      "proposal_recall": 0.956334061701788,
+      "final_recall": 0.956334061701788
+    },
+    {
+      "B_blocks": 1024,
+      "rank_low": 257,
+      "rank_high": 512,
+      "n_query_layers": 12528,
+      "gt_count": 3207168,
+      "proposal_recall": 0.927489610771871,
+      "final_recall": 0.927489610771871
+    },
+    {
+      "B_blocks": 2048,
+      "rank_low": 1,
+      "rank_high": 32,
+      "n_query_layers": 12528,
+      "gt_count": 400896,
+      "proposal_recall": 0.9978747605363985,
+      "final_recall": 0.9978747605363985
+    },
+    {
+      "B_blocks": 2048,
+      "rank_low": 33,
+      "rank_high": 64,
+      "n_query_layers": 12528,
+      "gt_count": 400896,
+      "proposal_recall": 0.9929807231800766,
+      "final_recall": 0.9929807231800766
+    },
+    {
+      "B_blocks": 2048,
+      "rank_low": 65,
+      "rank_high": 128,
+      "n_query_layers": 12528,
+      "gt_count": 801792,
+      "proposal_recall": 0.9885730962643678,
+      "final_recall": 0.9885730962643678
+    },
+    {
+      "B_blocks": 2048,
+      "rank_low": 129,
+      "rank_high": 256,
+      "n_query_layers": 12528,
+      "gt_count": 1603584,
+      "proposal_recall": 0.9834820003192848,
+      "final_recall": 0.9834820003192848
+    },
+    {
+      "B_blocks": 2048,
+      "rank_low": 257,
+      "rank_high": 512,
+      "n_query_layers": 12528,
+      "gt_count": 3207168,
+      "proposal_recall": 0.9767542579621648,
+      "final_recall": 0.9767542579621648
+    },
+    {
+      "B_blocks": 4096,
+      "rank_low": 1,
+      "rank_high": 32,
+      "n_query_layers": 12528,
+      "gt_count": 400896,
+      "proposal_recall": 0.9998179078863346,
+      "final_recall": 0.9998179078863346
+    },
+    {
+      "B_blocks": 4096,
+      "rank_low": 33,
+      "rank_high": 64,
+      "n_query_layers": 12528,
+      "gt_count": 400896,
+      "proposal_recall": 0.999092033844189,
+      "final_recall": 0.999092033844189
+    },
+    {
+      "B_blocks": 4096,
+      "rank_low": 65,
+      "rank_high": 128,
+      "n_query_layers": 12528,
+      "gt_count": 801792,
+      "proposal_recall": 0.998261394476373,
+      "final_recall": 0.998261394476373
+    },
+    {
+      "B_blocks": 4096,
+      "rank_low": 129,
+      "rank_high": 256,
+      "n_query_layers": 12528,
+      "gt_count": 1603584,
+      "proposal_recall": 0.9968327197078544,
+      "final_recall": 0.9968327197078544
+    },
+    {
+      "B_blocks": 4096,
+      "rank_low": 257,
+      "rank_high": 512,
+      "n_query_layers": 12528,
+      "gt_count": 3207168,
+      "proposal_recall": 0.9950040035320882,
+      "final_recall": 0.9950036917305236
+    }
+  ],
+  "sign_diagnostics": [
+    {
+      "n_query_layers": 12528,
+      "reconstruction_recall": 0.9999996881984355,
+      "reconstruction_relative_l2": 1.053798738646574e-7,
+      "signed_pearson": 0.9435751279896076,
+      "absolute_pearson": 0.9029558557111375,
+      "negative_pearson": -0.3168003112086273,
+      "negative_centered_std_ratio": 0.40402112923697714,
+      "gt_rank_boundary_ties": 0.00015964240102171138,
+      "recall_B512": 0.8501862078943168,
+      "recall_B1024": 0.9465038937779374,
+      "recall_B2048": 0.9822477338262292,
+      "recall_B4096": 0.9964245714599298,
+      "restore_none": 0.8501862078943168,
+      "restore_mixed": 0.9513369739284003,
+      "restore_ND": 0.8879428829422095,
+      "restore_ND_mixed": 0.9992061532167944,
+      "restore_PD": 0.8505882760117337,
+      "restore_PD_mixed": 0.9520994846543742,
+      "restore_PD_ND": 0.8883706746886973,
+      "restore_PD_ND_mixed": 0.9999996881984355,
+      "PD_fraction": 0.5581497445721584,
+      "PD_negative_magnitude_share": 0.04020203184390941,
+      "PD_negative_centered_std_ratio": 0.04152390745628526,
+      "PD_negative_pearson": -0.1739894482341899,
+      "PD_shapley_recall_gain": 0.0005969181117629843,
+      "ND_fraction": 0.06255986590038314,
+      "ND_negative_magnitude_share": 0.17722473073498576,
+      "ND_negative_centered_std_ratio": 0.08975499399044133,
+      "ND_negative_pearson": -0.18131539590347392,
+      "ND_shapley_recall_gain": 0.042827555858210936,
+      "mixed_fraction": 0.37929038952745847,
+      "mixed_negative_magnitude_share": 0.7825732371787836,
+      "mixed_negative_centered_std_ratio": 0.32664190667150667,
+      "mixed_negative_pearson": -0.297705510305809,
+      "mixed_shapley_recall_gain": 0.10638900633414486,
+      "shapley_sum_residual": -2.4638944389791912e-18
+    }
+  ],
+  "notes": [
+    "Offline replay measures retrieval on native model states.",
+    "Groups are per-query across visible blocks: PD p>0.9, ND p<0.1, mixed otherwise.",
+    "Restore score for subset A: L + sum_{g in A} sum_{h in g} ReLU(-q_h dot k).",
+    "Shapley values allocate the offline recall gain from restoring all three groups; can be negative.",
+    "Magnitude shares describe score contributions, not causal effects on retrieval errors.",
+    "Rank buckets use score rank, not token position; no attention-mass interpretation.",
+    "FP32 summation/tie handling can differ slightly from original analysis.",
+    "Rows are correlated; the analysis reports descriptive statistics."
+  ]
+}

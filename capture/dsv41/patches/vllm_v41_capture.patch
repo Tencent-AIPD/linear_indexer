@@ -1,0 +1,103 @@
+diff --git a/vllm/models/deepseek_v4_1/attention.py b/vllm/models/deepseek_v4_1/attention.py
+index 4bd158afe..45d642ba4 100644
+--- a/vllm/models/deepseek_v4_1/attention.py
++++ b/vllm/models/deepseek_v4_1/attention.py
+@@ -31,5 +31,8 @@ from vllm.models.deepseek_v4_1.common.ops import (
+     indexer_k_norm_rope_store,
+ )
++from vllm.models.deepseek_v4_1.research_capture import (
++    capture_indexer_call,
++)
+ 
+ if TYPE_CHECKING:
+     from vllm.v1.attention.backends.mla.sparse_swa import (
+@@ -817,12 +820,24 @@ class DeepseekV4Attention(nn.Module, AttentionLayerBase, ABC):
+         if self.indexer is not None and index_q is not None:
+             assert index_weights is not None
+             q_quant = (index_q, index_q_scale) if index_q_scale is not None else index_q
+-            self.indexer.indexer_op(
+-                hidden_states,
+-                q_quant,
+-                None,
+-                index_weights,
+-            )
++            indexer_op = self.indexer.indexer_op
++            with capture_indexer_call(
++                prefix=self.indexer.prefix,
++                positions=positions,
++                compress_ratio=self.compress_ratio,
++                uses_candidates=indexer_op.candidate_blocks is not None,
++                candidate_write=indexer_op.candidate_write,
++                candidate_block_size=indexer_op.candidate_block_size,
++                topk_tokens=self.indexer.topk_tokens,
++                n_heads=self.indexer.n_head,
++                head_dim=self.indexer.head_dim,
++            ):
++                indexer_op(
++                    hidden_states,
++                    q_quant,
++                    None,
++                    index_weights,
++                )
+ 
+         # MLA attention writes into the pre-allocated `out` buffer
+         # ([num_tokens, padded_heads, head_dim]).
+diff --git a/vllm/model_executor/layers/sparse_attn_indexer.py b/vllm/model_executor/layers/sparse_attn_indexer.py
+index 9ccb02515..fdcae8106 100644
+--- a/vllm/model_executor/layers/sparse_attn_indexer.py
++++ b/vllm/model_executor/layers/sparse_attn_indexer.py
+@@ -2,6 +2,7 @@
+ # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
+ """Custom Sparse Attention Indexer layers."""
+ 
++import os
+ import torch
+ 
+ import vllm.envs as envs
+@@ -526,6 +527,24 @@ def sparse_attn_indexer(
+                         clean_logits=False,
+                     )
+                 num_rows = logits.shape[0]
++                if os.getenv("VLLM_DSV41_CAPTURE_CONTROL"):
++                    from vllm.models.deepseek_v4_1.research_capture import (
++                        capture_prefill_before_mask,
++                    )
++
++                    capture_prefill_before_mask(
++                        token_start=chunk.token_start,
++                        token_end=chunk.token_end,
++                        q_quant=q_slice,
++                        q_scale=q_scale_slice,
++                        weights=weights[chunk.token_start : chunk.token_end],
++                        k_quant=k_quant,
++                        k_scale=k_scale,
++                        logits=logits,
++                        cu_seqlen_ks=cu_seqlen_ks,
++                        cu_seqlen_ke=cu_seqlen_ke,
++                        use_fp4_cache=use_fp4_cache,
++                    )
+                 if candidate_blocks is not None:
+                     # Two-level selection (v4.1): the candidate source
+                     # publishes its top blocks; later indexers mask their
+@@ -571,6 +591,21 @@ def sparse_attn_indexer(
+                 cp_kv_cache_interleave_size,
+                 row_starts=chunk.cu_seqlen_ks,
+             )
++            if os.getenv("VLLM_DSV41_CAPTURE_CONTROL"):
++                from vllm.models.deepseek_v4_1.research_capture import (
++                    capture_prefill_after_topk,
++                )
++
++                capture_prefill_after_topk(
++                    token_start=chunk.token_start,
++                    token_end=chunk.token_end,
++                    topk_indices=topk_indices,
++                    candidate_blocks=(
++                        candidate_blocks[chunk.token_start : chunk.token_end]
++                        if candidate_blocks is not None
++                        else None
++                    ),
++                )
+ 
+     if has_decode:
+         decode_metadata = attn_metadata_narrowed.decode

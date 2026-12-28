@@ -1,0 +1,710 @@
+diff --git a/lm_eval/tasks/_factory.py b/lm_eval/tasks/_factory.py
+index a43b2d48..de9747be 100644
+--- a/lm_eval/tasks/_factory.py
++++ b/lm_eval/tasks/_factory.py
+@@ -2,6 +2,7 @@ from __future__ import annotations
+ 
+ import inspect
+ import logging
++import os
+ from copy import deepcopy
+ from dataclasses import fields
+ from typing import TYPE_CHECKING, Any, cast
+@@ -40,7 +41,7 @@ class TaskFactory:
+         *,
+         overrides: dict[str, Any] | None = None,
+         registry: dict[str, Entry],
+-    ) -> Task | Group | list[Task]:
++    ) -> Task | Group | list[Task] | None:
+         """
+         Build an entry into a Task, Group, or list of Tasks.
+ 
+@@ -62,7 +63,9 @@ class TaskFactory:
+ 
+     # ---------------------------------------------------------------- build methods
+ 
+-    def _build_task(self, entry: Entry, overrides: dict[str, Any] | None) -> Task:
++    def _build_task(
++        self, entry: Entry, overrides: dict[str, Any] | None
++    ) -> Task | None:
+         """Build and return a Task."""
+         cfg = self._load_full_config(entry, overrides)
+ 
+@@ -78,7 +81,22 @@ class TaskFactory:
+             if hasattr(obj, "config") and hasattr(obj.config, "task"):
+                 obj.config.task = task_name
+         else:
+-            obj = ConfigurableTask(config=cfg)
++            try:
++                obj = ConfigurableTask(config=cfg)
++            except IndexError as err:
++                skip_empty = os.getenv("LM_EVAL_SKIP_EMPTY_TASKS", "0").lower() in {
++                    "1",
++                    "true",
++                    "yes",
++                    "on",
++                }
++                if skip_empty and "out of bounds for size 0" in str(err):
++                    eval_logger.warning(
++                        "Skipping task %s because filtering removed all samples",
++                        task_name,
++                    )
++                    return None
++                raise
+ 
+         return obj
+ 
+@@ -165,7 +183,8 @@ class TaskFactory:
+                             overrides=merged,
+                             registry=registry,
+                         )
+-                        children.append(cast("Group", child_obj))
++                        if isinstance(child_obj, Group) and child_obj.get_all_tasks():
++                            children.append(child_obj)
+                     else:
+                         # True inline group (not in registry)
+                         name = f"{group_name}::{name}"
+@@ -200,7 +219,8 @@ class TaskFactory:
+                     child_obj = self.build(
+                         child_entry, overrides=item_overrides, registry=registry
+                     )
+-                    children.append(cast("Group", child_obj))
++                    if isinstance(child_obj, Group) and child_obj.get_all_tasks():
++                        children.append(child_obj)
+ 
+                 case Entry(kind=Kind.TAG):
+                     for task_name in sorted(child_entry.tags):
+@@ -212,9 +232,10 @@ class TaskFactory:
+                             overrides={"task": namespaced, **item_overrides},
+                             registry=registry,
+                         )
+-                        children.append(cast("Task", child_obj))
+-                        # also register to index with new namespaced name
+-                        registry[namespaced] = registry[task_name]
++                        if isinstance(child_obj, Task):
++                            children.append(child_obj)
++                            # also register to index with new namespaced name
++                            registry[namespaced] = registry[task_name]
+ 
+                 case _:
+                     # TASK or PY_TASK
+@@ -226,8 +247,9 @@ class TaskFactory:
+                         overrides={"task": namespaced, **item_overrides},
+                         registry=registry,
+                     )
+-                    children.append(cast("Task", child_obj))
+-                    registry[namespaced] = child_entry
++                    if isinstance(child_obj, Task):
++                        children.append(child_obj)
++                        registry[namespaced] = child_entry
+ 
+         return children
+ 
+diff --git a/lm_eval/tasks/longbench2/_longbench_common_yaml b/lm_eval/tasks/longbench2/_longbench_common_yaml
+--- a/lm_eval/tasks/longbench2/_longbench_common_yaml
++++ b/lm_eval/tasks/longbench2/_longbench_common_yaml
+@@ -1,12 +1,25 @@
+ dataset_path: recursal/longbench-v2
+ test_split: train
+-output_type: multiple_choice
+-doc_to_text: "Please read the following text and answer the question below.\n\n<text>\n{{context}}\n</text>\n\nWhat is the correct answer to this question: {{question.strip()}}\nChoices:\n(A) {{choices[0]}}\n(B) {{choices[1]}}\n(C) {{choices[2]}}\n(D) {{choices[3]}}\n\nAnswer:"
+-doc_to_choice: ["A", "B", "C", "D"]
++process_docs: !function utils.process_docs_by_token_length
++output_type: generate_until
++doc_to_text: "Please read the following text and answer the question below.\n\n<text>\n{{context}}\n</text>\n\nWhat is the correct answer to this question: {{question.strip()}}\nChoices:\n(A) {{choices[0]}}\n(B) {{choices[1]}}\n(C) {{choices[2]}}\n(D) {{choices[3]}}\n\nOutput only one letter: A, B, C, or D.\nAnswer:"
+ doc_to_target: answer
++process_results: !function utils.process_generated_answer
+ metric_list:
+   - metric: acc
+     aggregation: mean
+     higher_is_better: true
++  # Unparseable answers count as incorrect and are tracked separately.
++  - metric: extract_fail
++    aggregation: mean
++    higher_is_better: false
++generation_kwargs:
++  do_sample: false
++  temperature: 0.0
++  # Allow reasoning before the final answer letter.
++  max_gen_toks: 512
++  # Disable the default blank-line stop to allow multi-paragraph replies.
++  until: []
++repeats: 1
+ metadata:
+-  version: 0.0
++  version: 0.2-generation
+diff --git a/lm_eval/tasks/manager.py b/lm_eval/tasks/manager.py
+index 1e4d5b63..120c2fcb 100644
+--- a/lm_eval/tasks/manager.py
++++ b/lm_eval/tasks/manager.py
+@@ -1,5 +1,6 @@
+ from __future__ import annotations
+ 
++import os
+ import warnings
+ from collections import defaultdict
+ from itertools import chain
+@@ -71,6 +72,15 @@ class TaskManager:
+                 stacklevel=2,
+             )
+ 
++        include_defaults_env = os.getenv("LM_EVAL_INCLUDE_DEFAULT_TASKS")
++        if include_defaults_env is not None:
++            include_defaults = include_defaults_env.lower() not in {
++                "0",
++                "false",
++                "no",
++                "off",
++            }
++
+         self.include_path = include_path
+         self.metadata = metadata
+ 
+@@ -210,7 +220,7 @@ class TaskManager:
+             if isinstance(obj, list):
+                 obj = cast("list[Task]", obj)
+                 built.extend(obj)
+-            else:
++            elif obj is not None:
+                 built.append(obj)
+ 
+         # Flatten to task/group dicts
+diff --git a/lm_eval/tasks/ruler/common_utils.py b/lm_eval/tasks/ruler/common_utils.py
+--- a/lm_eval/tasks/ruler/common_utils.py
++++ b/lm_eval/tasks/ruler/common_utils.py
+@@ -1,4 +1,5 @@
+ import logging
++import os
+ import re
+ from functools import cache
+ from typing import TYPE_CHECKING, Union
+@@ -14,9 +15,24 @@ eval_logger = logging.getLogger(__name__)
+ 
+ DEFAULT_SEQ_LENGTHS = [
+     4096,
++    8192,
++    16384,
++    32768,
++    65536,
++    81920,
++    98304,
++    131072,
++    262144
+ ]
+ 
+ 
++def get_num_samples() -> int:
++    num_samples = int(os.getenv("RULER_NUM_SAMPLES", "500"))
++    if num_samples < 1:
++        raise ValueError("RULER_NUM_SAMPLES must be at least 1")
++    return num_samples
++
++
+ @cache
+ def get_tokenizer(
+     tokenizer=None, pretrained=None, **kwargs
+@@ -41,6 +57,8 @@ def postprocess_pred(prediction: list[str]) -> list[str]:
+ 
+ 
+ def string_match_all(preds: list[str], refs: list[list[str]]) -> float:
++    if len(preds) == 0 or any(len(ref) == 0 for ref in refs):
++        return 0.0
+     score = sum(
+         [
+             sum([1.0 if r.lower() in pred.lower() else 0.0 for r in ref]) / len(ref)
+@@ -51,13 +69,39 @@ def string_match_all(preds: list[str], refs: list[list[str]]) -> float:
+ 
+ 
+ def string_match_part(preds: list[str], refs: list[list[str]]) -> float:
+-    score = max(
++    """Credit a prediction if it contains ANY of the reference answers.
++
++    Upstream RULER (scripts/eval/synthetic/constants.py) defines this as
++
++        sum([max([r in pred for r in ref]) for pred, ref in zip(preds, refs)])
++        / len(preds)
++
++    Match any reference per prediction, then average across predictions.
++    Set RULER_UPSTREAM_PART_METRIC=0 for the alternative reduction.
++    The paper uses the default upstream metric.
++    """
++    if len(preds) == 0 or any(len(ref) == 0 for ref in refs):
++        return 0.0
++
++    if os.getenv("RULER_UPSTREAM_PART_METRIC", "1").lower() in {"0", "false", "no"}:
++        # Alternative reduction: maximize the fraction of matched variants.
++        return (
++            max(
++                [
++                    sum([1.0 if r.lower() in pred.lower() else 0.0 for r in ref])
++                    / len(ref)
++                    for pred, ref in zip(preds, refs)
++                ]
++            )
++            / len(preds)
++        )
++
++    return sum(
+         [
+-            sum([1.0 if r.lower() in pred.lower() else 0.0 for r in ref]) / len(ref)
++            max([1.0 if r.lower() in pred.lower() else 0.0 for r in ref])
+             for pred, ref in zip(preds, refs)
+         ]
+     ) / len(preds)
+-    return score
+ 
+ 
+ def process_results(doc: dict, results: list[str]) -> dict[str, float]:
+diff --git a/lm_eval/tasks/ruler/cwe_utils.py b/lm_eval/tasks/ruler/cwe_utils.py
+index 3a449500..a3b66f75 100644
+--- a/lm_eval/tasks/ruler/cwe_utils.py
++++ b/lm_eval/tasks/ruler/cwe_utils.py
+@@ -18,7 +18,11 @@ import datasets
+ import wonderwords
+ from tqdm import tqdm
+ 
+-from lm_eval.tasks.ruler.common_utils import DEFAULT_SEQ_LENGTHS, get_tokenizer
++from lm_eval.tasks.ruler.common_utils import (
++    DEFAULT_SEQ_LENGTHS,
++    get_num_samples,
++    get_tokenizer,
++)
+ 
+ 
+ CONFIG = {
+@@ -168,7 +172,7 @@ def sys_word_pair_random(
+ def get_dataset(pretrained, seq=None, **kwargs):
+     tokenizer = get_tokenizer(pretrained)
+     write_jsons = sys_word_pair_random(
+-        num_samples=500, max_seq_length=seq, tokenizer=tokenizer
++        num_samples=get_num_samples(), max_seq_length=seq, tokenizer=tokenizer
+     )
+     return write_jsons
+ 
+diff --git a/lm_eval/tasks/ruler/fwe_utils.py b/lm_eval/tasks/ruler/fwe_utils.py
+index 7ba9f0bf..b3f51710 100644
+--- a/lm_eval/tasks/ruler/fwe_utils.py
++++ b/lm_eval/tasks/ruler/fwe_utils.py
+@@ -21,7 +21,11 @@ import transformers
+ from scipy.special import zeta
+ from tqdm import tqdm
+ 
+-from lm_eval.tasks.ruler.common_utils import DEFAULT_SEQ_LENGTHS, get_tokenizer
++from lm_eval.tasks.ruler.common_utils import (
++    DEFAULT_SEQ_LENGTHS,
++    get_num_samples,
++    get_tokenizer,
++)
+ 
+ 
+ CONFIG = {
+@@ -147,6 +151,7 @@ def get_dataset(pretrained, max_seq_length=None, **kwargs):
+     write_jsons = sys_kwext(
+         tokenizer=tokenizer,
+         max_seq_length=max_seq_length,
++        num_samples=get_num_samples(),
+     )
+     return write_jsons
+ 
+diff --git a/lm_eval/tasks/ruler/niah_single_1.yaml b/lm_eval/tasks/ruler/niah_single_1.yaml
+--- a/lm_eval/tasks/ruler/niah_single_1.yaml
++++ b/lm_eval/tasks/ruler/niah_single_1.yaml
+@@ -6,9 +6,11 @@ dataset_name: ""
+ output_type: generate_until
+ test_split: test
+ custom_dataset: !function niah_utils.niah_single_1
+-doc_to_text: "{{input}}"
++# Keep the answer prefix in the user turn. With server-side templating,
++# a trailing assistant message can be treated as a completed response.
++# Restore the leading space stripped from the RULER answer prefix.
++doc_to_text: "{{input}} {{gen_prefix}}"
+ doc_to_target: "{{outputs}}"
+-gen_prefix: "{{gen_prefix}}"
+ target_delimiter: " "
+ process_results: !function common_utils.process_results
+ metric_list:
+@@ -27,9 +29,18 @@ metric_list:
+   - metric: "65536"
+     aggregation: !function common_utils.aggregate_metrics
+     higher_is_better: true
++  - metric: "81920"
++    aggregation: !function common_utils.aggregate_metrics
++    higher_is_better: true
++  - metric: "98304"
++    aggregation: !function common_utils.aggregate_metrics
++    higher_is_better: true
+   - metric: "131072"
+     aggregation: !function common_utils.aggregate_metrics
+     higher_is_better: true
++  - metric: "262144"
++    aggregation: !function common_utils.aggregate_metrics
++    higher_is_better: true
+ generation_kwargs:
+   do_sample: false
+   temperature: 0.0
+diff --git a/lm_eval/tasks/ruler/niah_utils.py b/lm_eval/tasks/ruler/niah_utils.py
+index 7430a610..68bafc8b 100644
+--- a/lm_eval/tasks/ruler/niah_utils.py
++++ b/lm_eval/tasks/ruler/niah_utils.py
+@@ -4,7 +4,11 @@ from typing import Generator
+ 
+ import datasets
+ 
+-from lm_eval.tasks.ruler.common_utils import DEFAULT_SEQ_LENGTHS, get_tokenizer
++from lm_eval.tasks.ruler.common_utils import (
++    DEFAULT_SEQ_LENGTHS,
++    get_num_samples,
++    get_tokenizer,
++)
+ from lm_eval.tasks.ruler.prepare_niah import generate_samples, get_haystack
+ 
+ 
+@@ -30,7 +34,7 @@ def niah_single_1(**kwargs):
+             type_haystack="repeat",
+             type_needle_k="words",
+             type_needle_v="numbers",
+-            num_samples=500,
++            num_samples=get_num_samples(),
+             TOKENIZER=get_tokenizer(**kwargs),
+         )
+         for seq in seq_lengths
+@@ -47,7 +51,7 @@ def niah_single_2(**kwargs):
+             type_haystack="essay",
+             type_needle_k="words",
+             type_needle_v="numbers",
+-            num_samples=500,
++            num_samples=get_num_samples(),
+             TOKENIZER=get_tokenizer(**kwargs),
+         )
+         for seq in seq_lengths
+@@ -64,7 +68,7 @@ def niah_single_3(**kwargs):
+             type_haystack="essay",
+             type_needle_k="words",
+             type_needle_v="uuids",
+-            num_samples=500,
++            num_samples=get_num_samples(),
+             TOKENIZER=get_tokenizer(**kwargs),
+         )
+         for seq in seq_lengths
+@@ -82,7 +86,7 @@ def niah_multikey_1(**kwargs):
+             type_needle_k="words",
+             type_needle_v="numbers",
+             num_needle_k=4,
+-            num_samples=500,
++            num_samples=get_num_samples(),
+             TOKENIZER=get_tokenizer(**kwargs),
+         )
+         for seq in seq_lengths
+@@ -99,7 +103,7 @@ def niah_multikey_2(**kwargs):
+             type_haystack="needle",
+             type_needle_k="words",
+             type_needle_v="numbers",
+-            num_samples=500,
++            num_samples=get_num_samples(),
+             TOKENIZER=get_tokenizer(**kwargs),
+         )
+         for seq in seq_lengths
+@@ -116,7 +120,7 @@ def niah_multikey_3(**kwargs):
+             type_haystack="needle",
+             type_needle_k="uuids",
+             type_needle_v="uuids",
+-            num_samples=500,
++            num_samples=get_num_samples(),
+             TOKENIZER=get_tokenizer(**kwargs),
+         )
+         for seq in seq_lengths
+@@ -134,7 +138,7 @@ def niah_multivalue(**kwargs):
+             type_needle_k="words",
+             type_needle_v="numbers",
+             num_needle_v=4,
+-            num_samples=500,
++            num_samples=get_num_samples(),
+             TOKENIZER=get_tokenizer(**kwargs),
+         )
+         for seq in seq_lengths
+@@ -152,7 +156,7 @@ def niah_multiquery(**kwargs):
+             type_needle_k="words",
+             type_needle_v="numbers",
+             num_needle_q=4,
+-            num_samples=500,
++            num_samples=get_num_samples(),
+             TOKENIZER=get_tokenizer(**kwargs),
+         )
+         for seq in seq_lengths
+diff --git a/lm_eval/tasks/ruler/qa_utils.py b/lm_eval/tasks/ruler/qa_utils.py
+index 619b939a..5b2fdb89 100644
+--- a/lm_eval/tasks/ruler/qa_utils.py
++++ b/lm_eval/tasks/ruler/qa_utils.py
+@@ -21,7 +21,11 @@ import datasets
+ import requests
+ from tqdm import tqdm
+ 
+-from lm_eval.tasks.ruler.common_utils import DEFAULT_SEQ_LENGTHS, get_tokenizer
++from lm_eval.tasks.ruler.common_utils import (
++    DEFAULT_SEQ_LENGTHS,
++    get_num_samples,
++    get_tokenizer,
++)
+ 
+ CONFIG = {
+     "tokens_to_generate": 32,
+@@ -208,7 +212,7 @@ def get_dataset(pretrained, docs, qas, max_seq_length=None, **kwargs) -> list[di
+         tokenizer=tokenizer,
+         docs=docs,
+         qas=qas,
+-        num_samples=500,
++        num_samples=get_num_samples(),
+         tokens_to_generate=32,
+         max_seq_length=max_seq_length,
+     )
+diff --git a/lm_eval/tasks/ruler/ruler.yaml b/lm_eval/tasks/ruler/ruler.yaml
+index 93bd4d29..3a1b371b 100644
+--- a/lm_eval/tasks/ruler/ruler.yaml
++++ b/lm_eval/tasks/ruler/ruler.yaml
+@@ -16,5 +16,21 @@ task:
+ aggregate_metric_list:
+   - metric: "4096"
+     weight_by_size: False
++  - metric: "8192"
++    weight_by_size: False
++  - metric: "16384"
++    weight_by_size: False
++  - metric: "32768"
++    weight_by_size: False
++  - metric: "65536"
++    weight_by_size: False
++  - metric: "81920"
++    weight_by_size: False
++  - metric: "98304"
++    weight_by_size: False
++  - metric: "131072"
++    weight_by_size: False
++  - metric: "262144"
++    weight_by_size: False
+ metadata:
+   version: 1
+diff --git a/lm_eval/tasks/ruler/vt_utils.py b/lm_eval/tasks/ruler/vt_utils.py
+index b9283a1a..0ab86e35 100644
+--- a/lm_eval/tasks/ruler/vt_utils.py
++++ b/lm_eval/tasks/ruler/vt_utils.py
+@@ -23,7 +23,11 @@ import datasets
+ import numpy as np
+ from tqdm import tqdm
+ 
+-from lm_eval.tasks.ruler.common_utils import DEFAULT_SEQ_LENGTHS, get_tokenizer
++from lm_eval.tasks.ruler.common_utils import (
++    DEFAULT_SEQ_LENGTHS,
++    get_num_samples,
++    get_tokenizer,
++)
+ 
+ 
+ if TYPE_CHECKING:
+@@ -234,7 +238,7 @@ def get_dataset(
+     )[0]
+     write_jsons = sys_vartrack_w_noise_random(
+         tokenizer=tokenizer,
+-        num_samples=500,
++        num_samples=get_num_samples(),
+         max_seq_length=seq,
+         icl_example=icl_example,
+     )
+diff --git a/lm_eval/tasks/longbench2/utils.py b/lm_eval/tasks/longbench2/utils.py
+new file mode 100644
+index 00000000..07af4c23
+--- /dev/null
++++ b/lm_eval/tasks/longbench2/utils.py
+@@ -0,0 +1,193 @@
++import hashlib
++import logging
++import os
++import re
++
++from transformers import AutoTokenizer
++
++
++_LOGGER = logging.getLogger(__name__)
++_PROMPT_TEMPLATE = """Please read the following text and answer the question below.
++
++<text>
++{context}
++</text>
++
++What is the correct answer to this question: {question}
++Choices:
++(A) {choice_a}
++(B) {choice_b}
++(C) {choice_c}
++(D) {choice_d}
++
++Output only one letter: A, B, C, or D.
++Answer:"""
++
++_CHOICES = "ABCD"
++_CHOICE_SET = frozenset(_CHOICES)
++
++# How many trailing characters count as "the end of the response" when looking
++# for a delimited option marker.
++_TAIL_WINDOW = 80
++
++# An explicit final-answer statement, e.g. "ANSWER: C", "THE ANSWER IS **B**",
++# "CORRECT OPTION IS (D)". Applied to the upper-cased generation.
++_EXPLICIT_ANSWER_RE = re.compile(
++    r"(?:ANSWER|OPTION|CHOICE)"
++    r"\s*(?:IS|WOULD\s+BE|SHOULD\s+BE|WILL\s+BE|=|:|：)?"
++    r"[\s\*_`\(\[]{0,6}"
++    r"([A-D])(?![A-Z0-9])"
++)
++
++# A delimited option marker: "(C)", "[C]" or "**C**".
++_DELIMITED_CHOICE_RE = re.compile(
++    r"\(\s*([A-D])\s*\)"
++    r"|\[\s*([A-D])\s*\]"
++    r"|\*\*\s*([A-D])\s*\*\*"
++)
++
++# An option letter that closes the whole response, e.g. "... so it is B."
++_TRAILING_CHOICE_RE = re.compile(r"(?<![A-Z0-9])([A-D])[\s\*_`\)\]\.,:;!]*\Z")
++
++
++def process_docs_by_token_length(dataset):
++    tokenizer_path = os.getenv("LONGBENCH2_TOKENIZER")
++    if not tokenizer_path:
++        raise ValueError(
++            "LONGBENCH2_TOKENIZER must point to the tokenizer used by the model service"
++        )
++
++    max_tokens = int(os.getenv("LONGBENCH2_MAX_TOKENS", "131071"))
++    tokenizer = AutoTokenizer.from_pretrained(
++        tokenizer_path,
++        trust_remote_code=os.getenv("LONGBENCH2_TRUST_REMOTE_CODE", "0").lower()
++        in {"1", "true", "yes", "on"},
++    )
++
++    def is_within_limit(doc):
++        prompt = _PROMPT_TEMPLATE.format(
++            context=doc["context"],
++            question=doc["question"].strip(),
++            choice_a=doc["choices"][0],
++            choice_b=doc["choices"][1],
++            choice_c=doc["choices"][2],
++            choice_d=doc["choices"][3],
++        )
++        prompt_tokens = len(tokenizer.encode(prompt, add_special_tokens=False))
++        return prompt_tokens + 2 <= max_tokens
++
++    original_size = len(dataset)
++    cache_fingerprint = hashlib.sha256(
++        (
++            f"longbench2-generation-token-filter-v2:{dataset._fingerprint}:"
++            f"{tokenizer_path}:{max_tokens}"
++        ).encode()
++    ).hexdigest()
++    filtered = dataset.filter(
++        is_within_limit,
++        load_from_cache_file=True,
++        new_fingerprint=cache_fingerprint,
++        desc=f"Filtering LongBench-v2 to <= {max_tokens} tokens",
++    )
++    _LOGGER.info(
++        "LongBench-v2 token filter kept %d/%d samples (max_tokens=%d)",
++        len(filtered),
++        original_size,
++        max_tokens,
++    )
++    return filtered
++
++
++def _normalize_target(answer):
++    """Normalize the gold label to one of 'A'-'D'.
++
++    The HF dataset stores `answer` as a ClassLabel index, but string forms
++    ('A', '0A', ...) are accepted defensively. Unlike prediction extraction,
++    this must never guess: an unparseable gold label is a dataset error.
++    """
++    if isinstance(answer, bool):
++        raise ValueError(f"Unexpected boolean gold label: {answer!r}")
++    if isinstance(answer, int) and 0 <= answer <= 3:
++        return _CHOICES[answer]
++
++    value = str(answer).strip().upper()
++    if value in _CHOICE_SET:
++        return value
++
++    class_label_match = re.fullmatch(r"[0-3]([A-D])", value)
++    if class_label_match:
++        return class_label_match.group(1)
++
++    raise ValueError(f"Cannot normalize LongBench-v2 gold label: {answer!r}")
++
++
++def _last_capture(regex, text):
++    """Return the last non-empty capture group over all matches, or None.
++
++    The *last* match is used on purpose: when a model reasons before
++    answering it typically enumerates the options first and states its final
++    choice at the end, so `re.search` (first match) would systematically
++    return the first enumerated option instead of the answer.
++    """
++    captured = None
++    for match in regex.finditer(text):
++        for group in match.groups():
++            if group:
++                captured = group
++                break
++    return captured
++
++
++def _extract_prediction(text):
++    """Extract the predicted option letter from a generation.
++
++    Returns '' when no answer can be identified. Callers must treat '' as an
++    extraction failure and report it, rather than letting it silently become
++    an incorrect answer. In particular there is deliberately no bare
++    ``\\b[A-D]\\b`` fallback: on free-form text that pattern matches the
++    English article "a" and initials such as "Wilson, W. A.", and its hit
++    rate grows with generation length, which would turn a neutral truncation
++    error into a generation-length-dependent bias toward option A.
++    """
++    value = str(text).strip().upper()
++    if not value:
++        return ""
++
++    # The whole response is just the option, possibly decorated: C / (C) / **C** / C.
++    bare = re.fullmatch(r"[\s\*_`\(\[]*([A-D])[\s\*_`\)\]\.,:;!]*", value)
++    if bare:
++        return bare.group(1)
++
++    # An explicit final-answer statement anywhere in the text.
++    explicit = _last_capture(_EXPLICIT_ANSWER_RE, value)
++    if explicit:
++        return explicit
++
++    # A delimited option marker near the end of the text: "(C)", "[C]", "**C**".
++    # Restricted to the tail so that option enumerations earlier in a chain of
++    # reasoning cannot be mistaken for the final answer.
++    tail = value[-_TAIL_WINDOW:]
++    delimited = _last_capture(_DELIMITED_CHOICE_RE, tail)
++    if delimited:
++        return delimited
++
++    # A trailing option letter that closes the response, e.g. "... so it is B."
++    trailing = _TRAILING_CHOICE_RE.search(value)
++    if trailing:
++        return trailing.group(1)
++
++    return ""
++
++
++def process_generated_answer(doc, results):
++    prediction = _extract_prediction(results[0] if results else "")
++    target = _normalize_target(doc["answer"])
++    if not prediction:
++        _LOGGER.debug(
++            "LongBench-v2: could not extract an answer from generation %r",
++            (results[0] if results else "")[:200],
++        )
++    return {
++        "acc": int(bool(prediction) and prediction == target),
++        "extract_fail": int(not prediction),
++    }

@@ -1,0 +1,161 @@
+{
+  "created_at": "2026-09-08T18:31:41.971148+08:00",
+  "integrity_mismatches": [],
+  "methods": {
+    "exact_dsa": {
+      "analysis_arm": "production DSA reference",
+      "iou": 1.0,
+      "label": "Exact DSA",
+      "mean_candidate_count": null,
+      "normalized_scoring_compute": 64.0,
+      "recall": 1.0,
+      "rows": 28548,
+      "saturated_rows_excluded": 0
+    },
+    "hisa_b128_m128": {
+      "analysis_arm": "hisa_k16384",
+      "iou": 0.9146081169053102,
+      "label": "HISA (b=128, m=128; B=16384)",
+      "mean_candidate_count": 16376.496794310338,
+      "normalized_scoring_compute": 35.54104936743007,
+      "recall": 0.9511915478948428,
+      "rows": 28543,
+      "saturated_rows_excluded": 5
+    },
+    "hisa_b128_m32": {
+      "analysis_arm": "hisa_k4096",
+      "iou": 0.5478798795694639,
+      "label": "HISA (b=128, m=32; B=4096)",
+      "mean_candidate_count": 4144.020877119237,
+      "normalized_scoring_compute": 9.368590831052357,
+      "recall": 0.6931743111382583,
+      "rows": 28548,
+      "saturated_rows_excluded": 0
+    },
+    "hisa_b128_m64": {
+      "analysis_arm": "hisa_k8192",
+      "iou": 0.7509649059310957,
+      "label": "HISA (b=128, m=64; B=8192)",
+      "mean_candidate_count": 8225.516183270282,
+      "normalized_scoring_compute": 18.102233054110005,
+      "recall": 0.846563791684181,
+      "rows": 28548,
+      "saturated_rows_excluded": 0
+    },
+    "linear_direct_b2048": {
+      "analysis_arm": "lin1",
+      "iou": 0.5643213763150251,
+      "label": "Linear direct (B=2048)",
+      "mean_candidate_count": 0.0,
+      "normalized_scoring_compute": 1.0,
+      "recall": 0.7113376279095733,
+      "rows": 28548,
+      "saturated_rows_excluded": 0
+    },
+    "linear_refined_b16384": {
+      "analysis_arm": "lin2_k16384",
+      "iou": 0.9920537019820842,
+      "label": "Linear refined (B=16384)",
+      "mean_candidate_count": 16384.0,
+      "normalized_scoring_compute": 36.05871830035643,
+      "recall": 0.9957683488937491,
+      "rows": 28548,
+      "saturated_rows_excluded": 0
+    },
+    "linear_refined_b4096": {
+      "analysis_arm": "lin2_k4096",
+      "iou": 0.8292170413515435,
+      "label": "Linear refined (B=4096)",
+      "mean_candidate_count": 4096.0,
+      "normalized_scoring_compute": 9.764679575089108,
+      "recall": 0.8981985931588903,
+      "rows": 28548,
+      "saturated_rows_excluded": 0
+    },
+    "linear_refined_b8192": {
+      "analysis_arm": "lin2_k8192",
+      "iou": 0.9534880530681197,
+      "label": "Linear refined (B=8192)",
+      "mean_candidate_count": 8192.0,
+      "normalized_scoring_compute": 18.529359150178216,
+      "recall": 0.9739153855184689,
+      "rows": 28548,
+      "saturated_rows_excluded": 0
+    },
+    "misa_dagger_h8_b16384": {
+      "analysis_arm": "misa2_h8_k16384",
+      "iou": 0.9888082545222847,
+      "label": "MISA\u2020 (h=8, B=16384; safe common rerank)",
+      "mean_candidate_count": 16384.0,
+      "normalized_scoring_compute": 43.12225432642285,
+      "recall": 0.9940852426724289,
+      "rows": 28548,
+      "saturated_rows_excluded": 0
+    },
+    "misa_dagger_h8_b4096": {
+      "analysis_arm": "misa2_h8_k4096",
+      "iou": 0.7557248689726549,
+      "label": "MISA\u2020 (h=8, B=4096; safe common rerank)",
+      "mean_candidate_count": 4096.0,
+      "normalized_scoring_compute": 16.82821560115552,
+      "recall": 0.8527329519581056,
+      "rows": 28548,
+      "saturated_rows_excluded": 0
+    },
+    "misa_dagger_h8_b8192": {
+      "analysis_arm": "misa2_h8_k8192",
+      "iou": 0.9268786023201763,
+      "label": "MISA\u2020 (h=8, B=8192; safe common rerank)",
+      "mean_candidate_count": 8192.0,
+      "normalized_scoring_compute": 25.59289517624463,
+      "recall": 0.9595345551516306,
+      "rows": 28548,
+      "saturated_rows_excluded": 0
+    },
+    "misa_h16": {
+      "analysis_arm": "misa16",
+      "iou": 0.6395407633974722,
+      "label": "MISA (h=16)",
+      "mean_candidate_count": 0.0,
+      "normalized_scoring_compute": 16.063536026066412,
+      "recall": 0.7758355650461504,
+      "rows": 28548,
+      "saturated_rows_excluded": 0
+    },
+    "misa_h4": {
+      "analysis_arm": "misa4",
+      "iou": 0.38189168609933377,
+      "label": "MISA (h=4)",
+      "mean_candidate_count": 0.0,
+      "normalized_scoring_compute": 4.063536026066414,
+      "recall": 0.5386085120071896,
+      "rows": 28548,
+      "saturated_rows_excluded": 0
+    },
+    "misa_h8": {
+      "analysis_arm": "misa8",
+      "iou": 0.49797160642028193,
+      "label": "MISA (h=8)",
+      "mean_candidate_count": 0.0,
+      "normalized_scoring_compute": 8.063536026066414,
+      "recall": 0.6561089786007338,
+      "rows": 28548,
+      "saturated_rows_excluded": 0
+    }
+  },
+  "protocol": {
+    "capture_files": 3660,
+    "compute_axis": "dominant scoring arithmetic only; mean(C_t)/mean(n_t), single-head full scan = 1",
+    "hisa_semantics": "offline Figure 6(b): Top-m blocks, then union first/last; candidate count can exceed nominal B and is charged as realized",
+    "known_sample_detail": "all plotted arms use 28,548 rows except offline HISA B=16384, which excludes five rows whose boundary-expanded candidate set saturates the visible prefix",
+    "nonempty_capture_files": 1464,
+    "partial_block_semantics": "offline analysis truncates and re-averages each query's final visible MISA/HISA block",
+    "query_layer_rows": 28548,
+    "reference": "Top-2048 of captured production_scores",
+    "row_selection": "per file: linspace up to 32 rows first, then retain valid_entry_count >= 16385",
+    "stage1_numeric_path": "offline FP32 on dequantized captures"
+  },
+  "source": "results/baselines/source/misa_baseline_matched.json",
+  "source_sha256": "a3f539b820ef927f692f37a886c6a8f0156979bad2a0d7ef57b3d5423a6d3091",
+  "status": "ok"
+}

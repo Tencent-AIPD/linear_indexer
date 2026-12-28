@@ -1,0 +1,146 @@
+{
+  "baseline_file": "external_raw/e2e_raw_baseline_20260907_144910.json",
+  "suites": {
+    "prefill": {
+      "key": "ttft_ms",
+      "rows": [
+        {
+          "baseline": {
+            "agg_output_tps": null,
+            "completion_tokens": 1,
+            "e2e_ms": 1322.5886151194572,
+            "n_fail": 0,
+            "n_ok": 3,
+            "prompt_tokens": 16384,
+            "provenance": "prompt_books_plen016384[:16372]",
+            "tpot_ms": null,
+            "ttft_ms": 1322.5436620414257
+          },
+          "length": 16384,
+          "sample_agreement": 1.0,
+          "speedup": 1.0247125251727267,
+          "twostage": {
+            "agg_output_tps": null,
+            "completion_tokens": 1,
+            "e2e_ms": 1290.6896695494652,
+            "n_fail": 0,
+            "n_ok": 3,
+            "prompt_tokens": 16384,
+            "provenance": "prompt_books_plen016384[:16372]",
+            "tpot_ms": null,
+            "ttft_ms": 1290.648479014635
+          }
+        },
+        {
+          "baseline": {
+            "agg_output_tps": null,
+            "completion_tokens": 1,
+            "e2e_ms": 2769.831530749798,
+            "n_fail": 0,
+            "n_ok": 3,
+            "prompt_tokens": 32768,
+            "provenance": "prompt_books_plen032768[:32756]",
+            "tpot_ms": null,
+            "ttft_ms": 2769.790694117546
+          },
+          "length": 32768,
+          "sample_agreement": 1.0,
+          "speedup": 1.0541832608553008,
+          "twostage": {
+            "agg_output_tps": null,
+            "completion_tokens": 1,
+            "e2e_ms": 2627.4686008691788,
+            "n_fail": 0,
+            "n_ok": 3,
+            "prompt_tokens": 32768,
+            "provenance": "prompt_books_plen032768[:32756]",
+            "tpot_ms": null,
+            "ttft_ms": 2627.428073436022
+          }
+        },
+        {
+          "baseline": {
+            "agg_output_tps": null,
+            "completion_tokens": 1,
+            "e2e_ms": 6049.724534153938,
+            "n_fail": 0,
+            "n_ok": 3,
+            "prompt_tokens": 65536,
+            "provenance": "prompt_books_plen065536[:65524]",
+            "tpot_ms": null,
+            "ttft_ms": 6049.688819795847
+          },
+          "length": 65536,
+          "sample_agreement": 1.0,
+          "speedup": 1.111324383937447,
+          "twostage": {
+            "agg_output_tps": null,
+            "completion_tokens": 1,
+            "e2e_ms": 5443.718507885933,
+            "n_fail": 0,
+            "n_ok": 3,
+            "prompt_tokens": 65536,
+            "provenance": "prompt_books_plen065536[:65524]",
+            "tpot_ms": null,
+            "ttft_ms": 5443.675048649311
+          }
+        },
+        {
+          "baseline": {
+            "agg_output_tps": null,
+            "completion_tokens": 1,
+            "e2e_ms": 14131.46460801363,
+            "n_fail": 0,
+            "n_ok": 3,
+            "prompt_tokens": 131072,
+            "provenance": "prompt_books_plen131072[:131060]",
+            "tpot_ms": null,
+            "ttft_ms": 14131.427802145481
+          },
+          "length": 131072,
+          "sample_agreement": 1.0,
+          "speedup": 1.2156728690561234,
+          "twostage": {
+            "agg_output_tps": null,
+            "completion_tokens": 1,
+            "e2e_ms": 11624.402921646833,
+            "n_fail": 0,
+            "n_ok": 3,
+            "prompt_tokens": 131072,
+            "provenance": "prompt_books_plen131072[:131060]",
+            "tpot_ms": null,
+            "ttft_ms": 11624.36718121171
+          }
+        },
+        {
+          "baseline": {
+            "agg_output_tps": null,
+            "completion_tokens": 1,
+            "e2e_ms": 36516.58042892814,
+            "n_fail": 0,
+            "n_ok": 3,
+            "prompt_tokens": 262144,
+            "provenance": "prompt_books_plen262144[:262132]",
+            "tpot_ms": null,
+            "ttft_ms": 36516.54497906566
+          },
+          "length": 262144,
+          "sample_agreement": 1.0,
+          "speedup": 1.3911331629454853,
+          "twostage": {
+            "agg_output_tps": null,
+            "completion_tokens": 1,
+            "e2e_ms": 26249.533500522375,
+            "n_fail": 0,
+            "n_ok": 3,
+            "prompt_tokens": 262144,
+            "provenance": "prompt_books_plen262144[:262132]",
+            "tpot_ms": null,
+            "ttft_ms": 26249.496418982744
+          }
+        }
+      ]
+    }
+  },
+  "twostage_file": "external_raw/e2e_raw_final-b512-shfold-local_20260917_152841.json"
+}

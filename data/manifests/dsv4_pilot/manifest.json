@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "model": "${MODEL_PATH}",
+  "dataset": "data/source/dsv4_64k_capture.jsonl",
+  "dataset_sha256": "8ae0e412947aba6343230b6ad04646a2a6cc0dbfb76948ef51d2375c7eea3876",
+  "prompts": [
+    "prompt_00_longbench_narrativeqa",
+    "prompt_01_longbench_qasper",
+    "prompt_02_longbench_qmsum",
+    "prompt_03_longbench_multi_news",
+    "prompt_04_longbench_hotpotqa",
+    "prompt_05_longbench_repobench-p"
+  ],
+  "input_length": 65536,
+  "tensor_parallel_size": 8,
+  "kv_cache_dtype": "fp8_ds_mla",
+  "engine_args": {
+    "model": "${MODEL_PATH}",
+    "skip_tokenizer_init": true,
+    "tensor_parallel_size": 8,
+    "gpu_memory_utilization": 0.9,
+    "kv_cache_dtype": "fp8_ds_mla",
+    "max_model_len": 65537,
+    "max_num_batched_tokens": 65536,
+    "max_num_seqs": 1,
+    "enable_prefix_caching": false,
+    "enforce_eager": true,
+    "seed": 0,
+    "disable_log_stats": true
+  },
+  "capture_mode": "eager, batch_size=1, one full prefill step",
+  "sampling_note": "One token is sampled because vLLM generate requires output; capture uses prefill rows only."
+}

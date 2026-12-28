@@ -1,0 +1,4 @@
+# Reproduce the bundled results without model weights or CUDA.
+numpy>=1.26
+matplotlib>=3.8
+scipy>=1.11

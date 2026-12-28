@@ -1,0 +1,43 @@
+{
+  "files": 252,
+  "context": 65536,
+  "query_rows_per_file": 32,
+  "signature_sha256": "f17a3d941da0ca86469cb2502962e7dc6d9815821f69acae661ca52b08403f89",
+  "definition": "sign(mean_query weight) opposite to sign(2*p_h-1)",
+  "aggregation": "head fraction within each file, then unweighted mean over files",
+  "appendix_POL_crosscheck": 0.8179629778185258,
+  "groups": {
+    "PD": {
+      "files": 252,
+      "macro_fraction": 0.7713022028081449,
+      "macro_shuffle_expectation": 0.7713022028081449,
+      "pooled_fraction": 0.7479861910241657,
+      "head_instances": 3476,
+      "ambiguous_count": 0
+    },
+    "ND": {
+      "files": 252,
+      "macro_fraction": 0.8700567884805541,
+      "macro_shuffle_expectation": 0.8700567884805541,
+      "pooled_fraction": 0.859983429991715,
+      "head_instances": 3621,
+      "ambiguous_count": 0
+    },
+    "MID": {
+      "files": 252,
+      "macro_fraction": 0.6437068503150779,
+      "macro_shuffle_expectation": 0.5433892716824689,
+      "pooled_fraction": 0.6526409035544236,
+      "head_instances": 9031,
+      "ambiguous_count": 0
+    },
+    "POL": {
+      "files": 252,
+      "macro_fraction": 0.8179629778185258,
+      "macro_shuffle_expectation": 0.5116471571909739,
+      "pooled_fraction": 0.8051289277159364,
+      "head_instances": 7097,
+      "ambiguous_count": 0
+    }
+  }
+}

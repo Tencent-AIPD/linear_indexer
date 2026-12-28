@@ -1,0 +1,14 @@
+# Install after the platform-specific PyTorch and patched vLLM setup.
+-r requirements.txt
+torch
+
+# Capture and evaluation
+pyarrow>=14
+transformers
+tokenizers
+datasets
+huggingface-hub
+aiohttp
+nltk
+Jinja2
+PyYAML

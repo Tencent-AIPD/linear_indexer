@@ -1,0 +1,34 @@
+{
+  "protocol": {
+    "capture": "dsv4_attention_fidelity_capture",
+    "context_length": 65536,
+    "domains": 12,
+    "layers": 21,
+    "capture_pairs": 252,
+    "queries_per_pair": 32,
+    "definition": "For each head, retained exact-key probability mass is divided by total exact-key probability mass; the unchanged sink is excluded from the mass normalization."
+  },
+  "mean_reference_sink_mass": 0.002216571,
+  "budgets": {
+    "512": {
+      "set_recall": 0.810,
+      "retained_mass": 0.912563390,
+      "paper_value": 0.913
+    },
+    "1024": {
+      "set_recall": 0.964,
+      "retained_mass": 0.981264468,
+      "paper_value": 0.981
+    },
+    "2048": {
+      "set_recall": 0.990,
+      "retained_mass": 0.995351464,
+      "paper_value": 0.995
+    },
+    "4096": {
+      "set_recall": 0.993,
+      "retained_mass": 0.997340946,
+      "paper_value": 0.997
+    }
+  }
+}

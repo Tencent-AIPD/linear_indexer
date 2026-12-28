@@ -1,0 +1,126 @@
+{
+  "status": "passed",
+  "complete_suite": true,
+  "budgets_blocks": [
+    512,
+    1024,
+    2048,
+    4096
+  ],
+  "sanity": {
+    "mean": 0.9999997880723741,
+    "minimum": 0.998046875,
+    "max_relative_score_l2": 1.568552931985323e-7,
+    "native_tie_valid": true,
+    "native_retopk_mean": 1
+  },
+  "all_rows": [
+    {
+      "B_blocks": 512,
+      "n_rows": 18432,
+      "n_prompts": 12,
+      "n_layers": 12,
+      "proposal_recall": 0.8632952372233073,
+      "final_recall": 0.8632952372233073,
+      "final_IoU": 0.7715822667502892,
+      "token_recall_with_tail": 0.8633642432640667,
+      "exact_reconstruction_recall": 0.9999997880723741,
+      "proposal_clipped_rows": 0
+    },
+    {
+      "B_blocks": 1024,
+      "n_rows": 18432,
+      "n_prompts": 12,
+      "n_layers": 12,
+      "proposal_recall": 0.9587535858154297,
+      "final_recall": 0.9587535858154297,
+      "final_IoU": 0.9261653494444435,
+      "token_recall_with_tail": 0.958774249724532,
+      "exact_reconstruction_recall": 0.9999997880723741,
+      "proposal_clipped_rows": 288
+    },
+    {
+      "B_blocks": 2048,
+      "n_rows": 18432,
+      "n_prompts": 12,
+      "n_layers": 12,
+      "proposal_recall": 0.9875731998019748,
+      "final_recall": 0.9875731998019748,
+      "final_IoU": 0.9769127952202312,
+      "token_recall_with_tail": 0.9875793648728011,
+      "exact_reconstruction_recall": 0.9999997880723741,
+      "proposal_clipped_rows": 2160
+    },
+    {
+      "B_blocks": 4096,
+      "n_rows": 18432,
+      "n_prompts": 12,
+      "n_layers": 12,
+      "proposal_recall": 0.9975699318779839,
+      "final_recall": 0.9975699318779839,
+      "final_IoU": 0.9953453520513716,
+      "token_recall_with_tail": 0.9975711210004139,
+      "exact_reconstruction_recall": 0.9999997880723741,
+      "proposal_clipped_rows": 5904
+    }
+  ],
+  "common_nontrivial_rows": [
+    {
+      "B_blocks": 512,
+      "n_rows": 12528,
+      "n_prompts": 12,
+      "n_layers": 12,
+      "proposal_recall": 0.8501862078943168,
+      "final_recall": 0.8501862078943168,
+      "final_IoU": 0.7528513723259079,
+      "token_recall_with_tail": 0.8502617124123323,
+      "exact_reconstruction_recall": 0.9999996881984355,
+      "proposal_clipped_rows": 0
+    },
+    {
+      "B_blocks": 1024,
+      "n_rows": 12528,
+      "n_prompts": 12,
+      "n_layers": 12,
+      "proposal_recall": 0.9465038937779374,
+      "final_recall": 0.9465038937779374,
+      "final_IoU": 0.9048933004297981,
+      "token_recall_with_tail": 0.9465306505746998,
+      "exact_reconstruction_recall": 0.9999996881984355,
+      "proposal_clipped_rows": 0
+    },
+    {
+      "B_blocks": 2048,
+      "n_rows": 12528,
+      "n_prompts": 12,
+      "n_layers": 12,
+      "proposal_recall": 0.9822478897270115,
+      "final_recall": 0.9822478897270115,
+      "final_IoU": 0.967067831690514,
+      "token_recall_with_tail": 0.9822566928927451,
+      "exact_reconstruction_recall": 0.9999996881984355,
+      "proposal_clipped_rows": 0
+    },
+    {
+      "B_blocks": 4096,
+      "n_rows": 12528,
+      "n_prompts": 12,
+      "n_layers": 12,
+      "proposal_recall": 0.996424727360712,
+      "final_recall": 0.996424727360712,
+      "final_IoU": 0.9931517823284548,
+      "token_recall_with_tail": 0.9964264768741722,
+      "exact_reconstruction_recall": 0.9999996881984355,
+      "proposal_clipped_rows": 0
+    }
+  ],
+  "nontrivial_definition": "visible_blocks > 4096 for every B",
+  "notes": [
+    "Offline replay measures retrieval on native model states without replacing the live indexer.",
+    "BF16 native indexer operands. Original model weights may separately be BF16/FP8.",
+    "QSA has no dynamic head weights; weight-polarity anti-alignment is not applicable.",
+    "The absolute and fully unsigned components coincide for this weight-free scorer.",
+    "PD/ND diagnostics use per-query positivity across visible blocks and are reported separately from the Table 5 aggregates.",
+    "Rows from the same prompt and layer are correlated and are not treated as independent observations."
+  ]
+}

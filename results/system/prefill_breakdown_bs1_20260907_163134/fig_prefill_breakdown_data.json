@@ -1,0 +1,98 @@
+{
+  "metric": "GPU busy-time share",
+  "batch_size": 1,
+  "sources": [
+    {
+      "source": "results/system/prefill_breakdown_bs1_20260907_163134/16k_32k",
+      "manifest": {
+        "model": "${MODEL_PATH}",
+        "workloads": [
+          {
+            "input_len": 16384,
+            "batch_size": 1
+          },
+          {
+            "input_len": 32768,
+            "batch_size": 1
+          }
+        ],
+        "output_len": 16,
+        "profile_decode_tokens": 16
+      }
+    },
+    {
+      "source": "results/system/prefill_breakdown_bs1_20260907_163134/64k",
+      "manifest": {
+        "model": "${MODEL_PATH}",
+        "workloads": [
+          {
+            "input_len": 65536,
+            "batch_size": 1
+          }
+        ],
+        "output_len": 16,
+        "profile_decode_tokens": 16
+      }
+    },
+    {
+      "source": "results/system/prefill_breakdown_bs1_20260907_163134/128k_256k",
+      "manifest": {
+        "model": "${MODEL_PATH}",
+        "workloads": [
+          {
+            "input_len": 131072,
+            "batch_size": 1
+          },
+          {
+            "input_len": 262144,
+            "batch_size": 1
+          }
+        ],
+        "output_len": 16,
+        "profile_decode_tokens": 16
+      }
+    }
+  ],
+  "breakdown_pct": {
+    "16384": {
+      "Attn projections": 13.88524142766526,
+      "CSA attention": 16.983740715269064,
+      "CSA indexer": 7.2293528322983285,
+      "HCA attention": 7.596610612999556,
+      "MoE experts": 41.366026174913046,
+      "Other": 12.939028236854755
+    },
+    "32768": {
+      "Attn projections": 13.216723901981018,
+      "CSA attention": 16.42897391868632,
+      "CSA indexer": 10.085210654251062,
+      "HCA attention": 8.680901781827442,
+      "MoE experts": 39.322820553707494,
+      "Other": 12.265369189546657
+    },
+    "65536": {
+      "Attn projections": 12.136256367503902,
+      "CSA attention": 15.125638313064183,
+      "CSA indexer": 14.994133855089006,
+      "HCA attention": 10.600666909932485,
+      "MoE experts": 35.94628840652114,
+      "Other": 11.19701614788928
+    },
+    "131072": {
+      "Attn projections": 10.440116169066293,
+      "CSA attention": 12.915677504503286,
+      "CSA indexer": 22.839393282165908,
+      "HCA attention": 13.585693257413695,
+      "MoE experts": 30.62284036554905,
+      "Other": 9.596279421301773
+    },
+    "262144": {
+      "Attn projections": 8.348986816773673,
+      "CSA attention": 9.944896221654338,
+      "CSA indexer": 33.27385383689852,
+      "HCA attention": 17.471821611730068,
+      "MoE experts": 23.592938813050836,
+      "Other": 7.367502699892571
+    }
+  }
+}

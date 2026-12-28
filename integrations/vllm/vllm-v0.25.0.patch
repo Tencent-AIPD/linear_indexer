@@ -1,0 +1,1571 @@
+diff --git a/vllm/model_executor/layers/attention/mla_attention.py b/vllm/model_executor/layers/attention/mla_attention.py
+index 027f19a..29e8722 100644
+--- a/vllm/model_executor/layers/attention/mla_attention.py
++++ b/vllm/model_executor/layers/attention/mla_attention.py
+@@ -277,6 +277,7 @@ from vllm.v1.kv_cache_interface import (
+     AttentionSpec,
+     KVCacheSpec,
+     MLAAttentionSpec,
++    get_kv_quant_mode,
+ )
+ 
+ logger = init_logger(__name__)
+@@ -1007,6 +1008,12 @@ class MLAAttention(nn.Module, AttentionLayerBase):
+             head_size=self.head_size,
+             dtype=kv_cache_dtype,
+             cache_dtype_str=vllm_config.cache_config.cache_dtype,
++            # Without this, fp8_ds_mla layers get KVQuantMode.NONE and the
++            # KV-cache reshape falls back to the "auto" (576-wide) shape
++            # while the allocation uses the 656-byte ds_mla layout.
++            kv_quant_mode=get_kv_quant_mode(
++                vllm_config.cache_config.cache_dtype
++            ),
+         )
+ 
+     def _v_up_proj(self, x: torch.Tensor, out: torch.Tensor):
+diff --git a/vllm/model_executor/layers/sparse_attn_indexer.py b/vllm/model_executor/layers/sparse_attn_indexer.py
+index ceb52e5..1f748a4 100644
+--- a/vllm/model_executor/layers/sparse_attn_indexer.py
++++ b/vllm/model_executor/layers/sparse_attn_indexer.py
+@@ -2,6 +2,8 @@
+ # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
+ """Custom Sparse Attention Indexer layers."""
+ 
++import os
++
+ import torch
+ 
+ import vllm.envs as envs
+@@ -13,6 +15,16 @@ from vllm.distributed import get_dcp_group
+ from vllm.forward_context import get_forward_context
+ from vllm.logger import init_logger
+ from vllm.model_executor.custom_op import CustomOp
++def profile_range(*args, **kwargs):
++    # Lazy wrapper: importing vllm.models.deepseek_v4.profiling at module top
++    # executes the deepseek_v4 package __init__ (dspark -> model -> attention),
++    # which imports this module back — a circular import when the V3.2 model
++    # loads this layer before the deepseek_v4 package. (A PEP 562 module
++    # __getattr__ does NOT work here: bare-name global lookups inside this
++    # module's own functions bypass module __getattr__.)
++    from vllm.models.deepseek_v4.profiling import profile_range as _impl
++
++    return _impl(*args, **kwargs)
+ from vllm.model_executor.layers.quantization.utils.quant_utils import (
+     get_fp8_min_max,
+ )
+@@ -419,13 +431,14 @@ def sparse_attn_indexer(
+             k_quant = k_quant_full[: chunk.max_local_total_seq_lens]
+             k_scale = k_scale_full[: chunk.max_local_total_seq_lens]
+             if not chunk.skip_kv_gather and chunk.local_total_seq_lens > 0:
+-                ops.cp_gather_indexer_k_quant_cache(
+-                    kv_cache,
+-                    k_quant,
+-                    k_scale,
+-                    chunk.block_table,
+-                    chunk.local_cu_seq_lens,
+-                )
++                with profile_range("csa_indexer", f"{k_cache_prefix}.k_gather"):
++                    ops.cp_gather_indexer_k_quant_cache(
++                        kv_cache,
++                        k_quant,
++                        k_scale,
++                        chunk.block_table,
++                        chunk.local_cu_seq_lens,
++                    )
+ 
+             q_slice = q_quant[chunk.token_start : chunk.token_end]
+             q_scale_slice = (
+@@ -451,37 +464,43 @@ def sparse_attn_indexer(
+                     q_slice_cast = q_slice
+                     k_quant_cast = k_quant
+                     k_scale_cast = k_scale.view(torch.float32).squeeze(-1)
+-                if current_platform.is_xpu():
+-                    if q_scale_slice is not None:
+-                        raise RuntimeError("XPU fp8_mqa_logits does not support FP4 Q")
+-                    logits = torch.ops.vllm.xpu_fp8_mqa_logits(
+-                        q_slice_cast,
+-                        k_quant_cast,
+-                        k_scale_cast,
+-                        weights[chunk.token_start : chunk.token_end],
+-                        cu_seqlen_ks,
+-                        cu_seqlen_ke,
+-                    )
+-                else:
+-                    logits = fp8_fp4_mqa_logits(
+-                        (q_slice_cast, q_scale_slice),
+-                        (k_quant_cast, k_scale_cast),
+-                        weights[chunk.token_start : chunk.token_end],
++                with profile_range(
++                    "csa_indexer", f"{k_cache_prefix}.score_logits"
++                ):
++                    if current_platform.is_xpu():
++                        if q_scale_slice is not None:
++                            raise RuntimeError(
++                                "XPU fp8_mqa_logits does not support FP4 Q"
++                            )
++                        logits = torch.ops.vllm.xpu_fp8_mqa_logits(
++                            q_slice_cast,
++                            k_quant_cast,
++                            k_scale_cast,
++                            weights[chunk.token_start : chunk.token_end],
++                            cu_seqlen_ks,
++                            cu_seqlen_ke,
++                        )
++                    else:
++                        logits = fp8_fp4_mqa_logits(
++                            (q_slice_cast, q_scale_slice),
++                            (k_quant_cast, k_scale_cast),
++                            weights[chunk.token_start : chunk.token_end],
++                            cu_seqlen_ks,
++                            cu_seqlen_ke,
++                            clean_logits=False,
++                        )
++                num_rows = logits.shape[0]
++                with profile_range("csa_indexer", f"{k_cache_prefix}.topk_select"):
++                    ops.top_k_per_row_prefill(
++                        logits,
+                         cu_seqlen_ks,
+                         cu_seqlen_ke,
+-                        clean_logits=False,
++                        topk_indices,
++                        num_rows,
++                        logits.stride(0),
++                        logits.stride(1),
++                        topk_tokens,
+                     )
+-                num_rows = logits.shape[0]
+-                ops.top_k_per_row_prefill(
+-                    logits,
+-                    cu_seqlen_ks,
+-                    cu_seqlen_ke,
+-                    topk_indices,
+-                    num_rows,
+-                    logits.stride(0),
+-                    logits.stride(1),
+-                    topk_tokens,
+-                )
+ 
+             _merge_dcp_topk_global(
+                 logits,
+@@ -492,6 +511,32 @@ def sparse_attn_indexer(
+                 cp_kv_cache_interleave_size,
+                 row_starts=chunk.cu_seqlen_ks,
+             )
++            # Lazy import: a top-level import of research_capture would
++            # trigger the deepseek_v4 package __init__ (dspark -> model ->
++            # attention) while this module is still initializing, which is a
++            # circular import when the V3.2 model loads this layer first.
++            from vllm.models.deepseek_v4.research_capture import (
++                capture_csa_prefill_chunk,
++                is_capture_enabled,
++            )
++
++            if is_capture_enabled():
++                capture_csa_prefill_chunk(
++                    k_cache_prefix,
++                    chunk.token_start,
++                    chunk.token_end,
++                    k_quant,
++                    k_scale,
++                    logits,
++                    topk_indices,
++                    cu_seqlen_ks,
++                    cu_seqlen_ke,
++                    # DSv4 compresses 4 tokens per CSA entry; the V3.2 DSA
++                    # indexer cache is per-token (set the env to 1 there).
++                    compress_ratio=int(
++                        os.getenv("VLLM_CAPTURE_COMPRESS_RATIO", "4")
++                    ),
++                )
+ 
+     if has_decode:
+         decode_metadata = attn_metadata_narrowed.decode
+@@ -543,32 +588,37 @@ def sparse_attn_indexer(
+             if use_fp4_cache
+             else padded_q_quant_decode_tokens
+         )
+-        if current_platform.is_xpu():
+-            if padded_q_scale is not None:
+-                raise RuntimeError("XPU fp8_paged_mqa_logits does not support FP4 Q")
+-            seq_lens_xpu = (
+-                seq_lens[:, -1].contiguous() if seq_lens.ndim == 2 else seq_lens
+-            )
+-            logits = torch.ops.vllm.xpu_fp8_paged_mqa_logits(
+-                padded_q_quant_cast,
+-                kv_cache,
+-                weights[:num_padded_tokens],
+-                seq_lens_xpu,
+-                decode_metadata.block_table,
+-                decode_metadata.schedule_metadata,
+-                max_model_len,
+-            )
+-        else:
+-            logits = fp8_fp4_paged_mqa_logits(
+-                (padded_q_quant_cast, padded_q_scale),
+-                kv_cache,
+-                weights[:num_padded_tokens],
+-                seq_lens,
+-                decode_metadata.block_table,
+-                decode_metadata.schedule_metadata,
+-                max_model_len=max_model_len,
+-                clean_logits=False,
+-            )
++        with profile_range("csa_indexer", f"{k_cache_prefix}.score_logits"):
++            if current_platform.is_xpu():
++                if padded_q_scale is not None:
++                    raise RuntimeError(
++                        "XPU fp8_paged_mqa_logits does not support FP4 Q"
++                    )
++                seq_lens_xpu = (
++                    seq_lens[:, -1].contiguous()
++                    if seq_lens.ndim == 2
++                    else seq_lens
++                )
++                logits = torch.ops.vllm.xpu_fp8_paged_mqa_logits(
++                    padded_q_quant_cast,
++                    kv_cache,
++                    weights[:num_padded_tokens],
++                    seq_lens_xpu,
++                    decode_metadata.block_table,
++                    decode_metadata.schedule_metadata,
++                    max_model_len,
++                )
++            else:
++                logits = fp8_fp4_paged_mqa_logits(
++                    (padded_q_quant_cast, padded_q_scale),
++                    kv_cache,
++                    weights[:num_padded_tokens],
++                    seq_lens,
++                    decode_metadata.block_table,
++                    decode_metadata.schedule_metadata,
++                    max_model_len=max_model_len,
++                    clean_logits=False,
++                )
+         num_rows = logits.shape[0]
+         topk_indices = topk_indices_buffer[:num_padded_tokens, :topk_tokens]
+ 
+@@ -590,38 +640,41 @@ def sparse_attn_indexer(
+             (topk_workspace,) = workspace_manager.get_simultaneous(
+                 ((RADIX_TOPK_WORKSPACE_SIZE,), torch.uint8),
+             )
+-            torch.ops._C.cooperative_topk(
+-                logits,
+-                seq_lens,
+-                topk_indices,
+-                topk_workspace,
+-                topk_tokens,
+-                attn_metadata_narrowed.max_seq_len,
+-            )
++            with profile_range("csa_indexer", f"{k_cache_prefix}.topk_select"):
++                torch.ops._C.cooperative_topk(
++                    logits,
++                    seq_lens,
++                    topk_indices,
++                    topk_workspace,
++                    topk_tokens,
++                    attn_metadata_narrowed.max_seq_len,
++                )
+         elif use_persistent_topk:
+             workspace_manager = current_workspace_manager()
+             (topk_workspace,) = workspace_manager.get_simultaneous(
+                 ((RADIX_TOPK_WORKSPACE_SIZE,), torch.uint8),
+             )
+-            torch.ops._C.persistent_topk(
+-                logits,
+-                seq_lens,
+-                topk_indices,
+-                topk_workspace,
+-                topk_tokens,
+-                logits.shape[1],
+-            )
++            with profile_range("csa_indexer", f"{k_cache_prefix}.topk_select"):
++                torch.ops._C.persistent_topk(
++                    logits,
++                    seq_lens,
++                    topk_indices,
++                    topk_workspace,
++                    topk_tokens,
++                    logits.shape[1],
++                )
+         else:
+-            ops.top_k_per_row_decode(
+-                logits,
+-                next_n,
+-                seq_lens,
+-                topk_indices,
+-                num_rows,
+-                logits.stride(0),
+-                logits.stride(1),
+-                topk_tokens,
+-            )
++            with profile_range("csa_indexer", f"{k_cache_prefix}.topk_select"):
++                ops.top_k_per_row_decode(
++                    logits,
++                    next_n,
++                    seq_lens,
++                    topk_indices,
++                    num_rows,
++                    logits.stride(0),
++                    logits.stride(1),
++                    topk_tokens,
++                )
+ 
+         if decode_metadata.global_seq_lens is not None:
+             _merge_dcp_topk_global(
+diff --git a/vllm/model_executor/models/deepseek_v2.py b/vllm/model_executor/models/deepseek_v2.py
+index 3ea6649..c122dba 100644
+--- a/vllm/model_executor/models/deepseek_v2.py
++++ b/vllm/model_executor/models/deepseek_v2.py
+@@ -758,6 +758,27 @@ class Indexer(nn.Module):
+                 k, [self.rope_dim, self.head_dim - self.rope_dim], dim=-1
+             )
+ 
++            # Lazy import: top-level would pull the deepseek_v4 package into
++            # every deepseek_v2-family model load. Stage sampled queries
++            # BEFORE fused_indexer_q_rope_quant applies NeoX RoPE + fp8 quant
++            # and folds the scales into `weights`.
++            from vllm.models.deepseek_v4.research_capture import (
++                capture_v32_indexer_queries,
++                is_capture_enabled,
++            )
++
++            if is_capture_enabled():
++                capture_v32_indexer_queries(
++                    self.k_cache.prefix,
++                    positions,
++                    q,
++                    rotary_emb.cos_sin_cache,
++                    weights,
++                    self.rope_dim,
++                    self.softmax_scale,
++                    self.n_head_scale,
++                )
++
+             q_fp8, weights = fused_indexer_q_rope_quant(
+                 positions,
+                 q,
+diff --git a/vllm/models/deepseek_v32/nvidia/attention.py b/vllm/models/deepseek_v32/nvidia/attention.py
+index dcf955a..dff20a0 100644
+--- a/vllm/models/deepseek_v32/nvidia/attention.py
++++ b/vllm/models/deepseek_v32/nvidia/attention.py
+@@ -25,6 +25,10 @@ from vllm.model_executor.layers.sparse_attn_indexer import (
+     SparseAttnIndexer,
+     sparse_attn_indexer,
+ )
++from vllm.models.deepseek_v4.research_capture import (
++    capture_v32_indexer_queries,
++    is_capture_enabled,
++)
+ from vllm.model_executor.models.deepseek_v2 import (
+     DeepSeekV2FusedQkvAProjLinear,
+     DeepseekV32IndexerCache,
+@@ -456,9 +460,32 @@ class DeepseekV32Attention(MLAAttention):
+         q_nope = q_nope.transpose(0, 1)
+         ql_nope = torch.bmm(q_nope, self.W_UK_T).transpose(0, 1)
+ 
++        import os as _os
++
++        if _os.getenv("VLLM_CAPTURE_DEBUG") == "1":
++            print(
++                f"[capture] callsite {self.prefix} "
++                f"indexer={'None' if self.indexer is None else 'ok'} "
++                f"enabled={is_capture_enabled()}",
++                flush=True,
++            )
+         if self.indexer is not None:
+             index_q = self.indexer.wq_b(q_c)[0]
+             index_q = index_q.view(-1, self.indexer.n_head, self.indexer.head_dim)
++            if is_capture_enabled():
++                # Stage sampled queries BEFORE fused_q applies RoPE + fp8
++                # quant; the capture hook applies NeoX RoPE itself and stores
++                # both pre/post-RoPE q plus the raw (un-folded) head weights.
++                capture_v32_indexer_queries(
++                    self.indexer.k_cache.prefix,
++                    positions,
++                    index_q,
++                    self.indexer_rope_emb.cos_sin_cache,
++                    index_weights,
++                    self.indexer.rope_dim,
++                    indexer_softmax_scale,
++                    indexer_n_head_scale,
++                )
+         else:
+             index_q = None
+ 
+diff --git a/vllm/models/deepseek_v4/attention.py b/vllm/models/deepseek_v4/attention.py
+index 5628a6d..5f06d14 100644
+--- a/vllm/models/deepseek_v4/attention.py
++++ b/vllm/models/deepseek_v4/attention.py
+@@ -46,6 +46,11 @@ from vllm.model_executor.layers.quantization import QuantizationConfig
+ from vllm.model_executor.models.utils import extract_layer_index
+ from vllm.models.deepseek_v4.common.rope import build_deepseek_v4_rope
+ from vllm.models.deepseek_v4.compressor import DeepseekCompressor
++from vllm.models.deepseek_v4.profiling import profile_range, profiled_call
++from vllm.models.deepseek_v4.research_capture import (
++    capture_csa_queries,
++    is_capture_enabled,
++)
+ from vllm.utils.multi_stream_utils import (
+     execute_in_parallel,
+     maybe_execute_in_parallel,
+@@ -321,6 +326,16 @@ class DeepseekV4Attention(nn.Module, AttentionLayerBase, ABC):
+                 k_cache_prefix=self.prefix,
+             )
+ 
++    def _profile_attention_category(self) -> str:
++        if self.compress_ratio == 4:
++            return "csa_attention"
++        if self.compress_ratio == 128:
++            return "hca_attention"
++        return "swa_attention"
++
++    def _profile_compressor_category(self) -> str:
++        return "csa_compressor" if self.compress_ratio == 4 else "hca_compressor"
++
+     def forward(
+         self,
+         positions: torch.Tensor,
+@@ -339,17 +354,18 @@ class DeepseekV4Attention(nn.Module, AttentionLayerBase, ABC):
+         # Metadata-independent input GEMMs + RMSNorm stay in the captured
+         # graph; the metadata-dependent rest (q up-proj + kv-insert, indexer,
+         # compressor, MLA attention) runs in the eager break.
+-        qr_kv, kv_score, indexer_kv_score, indexer_weights = (
+-            self.attn_gemm_parallel_execute(hidden_states)
+-        )
+-        qr, kv = qr_kv.split([self.q_lora_rank, self.head_dim], dim=-1)
+-        qr, kv = fused_q_kv_rmsnorm(
+-            qr,
+-            kv,
+-            self.q_norm.weight.data,
+-            self.kv_norm.weight.data,
+-            self.eps,
+-        )
++        with profile_range("attention_projection", f"{self.prefix}.input_gemms_norm"):
++            qr_kv, kv_score, indexer_kv_score, indexer_weights = (
++                self.attn_gemm_parallel_execute(hidden_states)
++            )
++            qr, kv = qr_kv.split([self.q_lora_rank, self.head_dim], dim=-1)
++            qr, kv = fused_q_kv_rmsnorm(
++                qr,
++                kv,
++                self.q_norm.weight.data,
++                self.kv_norm.weight.data,
++                self.eps,
++            )
+ 
+         # attention_impl is wrapped with @eager_break_during_capture: this is
+         # where the breakable cudagraph capture breaks (the attention op runs
+@@ -367,7 +383,8 @@ class DeepseekV4Attention(nn.Module, AttentionLayerBase, ABC):
+         o = o_padded[:, : self.n_local_heads, :]
+ 
+         # Inverse-RoPE + wo_a + wo_b output projection (platform-specific).
+-        return self._o_proj(o, positions)
++        with profile_range("attention_projection", f"{self.prefix}.output_projection"):
++            return self._o_proj(o, positions)
+ 
+     def attn_gemm_parallel_execute(self, hidden_states) -> tuple[Any, ...]:
+         aux_streams = self.aux_stream_list
+@@ -386,11 +403,15 @@ class DeepseekV4Attention(nn.Module, AttentionLayerBase, ABC):
+             compressor = self.compressor
+ 
+             def compressor_kv_score() -> torch.Tensor:
+-                return torch.mm(
+-                    hidden_states,
+-                    compressor.fused_wkv_wgate.weight.T,
+-                    out_dtype=torch.float32,
+-                )
++                with profile_range(
++                    self._profile_compressor_category(),
++                    f"{self.prefix}.compressor_projection",
++                ):
++                    return torch.mm(
++                        hidden_states,
++                        compressor.fused_wkv_wgate.weight.T,
++                        out_dtype=torch.float32,
++                    )
+ 
+             aux_fns[0] = compressor_kv_score
+ 
+@@ -399,23 +420,32 @@ class DeepseekV4Attention(nn.Module, AttentionLayerBase, ABC):
+ 
+             def indexer_weights_proj() -> torch.Tensor:
+                 # ReplicatedLinear returns (output, bias); bias is None.
+-                weights, _ = indexer.weights_proj(hidden_states)
+-                return weights
++                with profile_range(
++                    "csa_indexer", f"{self.prefix}.index_weight_projection"
++                ):
++                    weights, _ = indexer.weights_proj(hidden_states)
++                    return weights
+ 
+             def indexer_compressor_kv_score() -> torch.Tensor:
+-                return torch.mm(
+-                    hidden_states,
+-                    indexer.compressor.fused_wkv_wgate.weight.T,
+-                    out_dtype=torch.float32,
+-                )
++                with profile_range(
++                    "csa_indexer", f"{self.prefix}.index_compressor_projection"
++                ):
++                    return torch.mm(
++                        hidden_states,
++                        indexer.compressor.fused_wkv_wgate.weight.T,
++                        out_dtype=torch.float32,
++                    )
+ 
+             aux_fns[1] = indexer_weights_proj
+             aux_fns[2] = indexer_compressor_kv_score
+ 
+         def fused_wqa_wkv() -> torch.Tensor:
+             # MergedColumnParallelLinear returns (output, bias); bias is None.
+-            qr_kv, _ = self.fused_wqa_wkv(hidden_states)
+-            return qr_kv
++            with profile_range(
++                "attention_projection", f"{self.prefix}.fused_wqa_wkv"
++            ):
++                qr_kv, _ = self.fused_wqa_wkv(hidden_states)
++                return qr_kv
+ 
+         qr_kv, (kv_score, indexer_weights, indexer_kv_score) = execute_in_parallel(
+             fused_wqa_wkv,
+@@ -456,9 +486,14 @@ class DeepseekV4Attention(nn.Module, AttentionLayerBase, ABC):
+             compressor = self.compressor
+ 
+             def wq_b_kv_insert() -> torch.Tensor:
+-                q = self.wq_b(qr).view(-1, self.n_local_heads, self.head_dim)
+-                q = self._fused_qnorm_rope_kv_insert(q, kv, positions, attn_metadata)
+-                return q
++                with profile_range(
++                    "attention_projection", f"{self.prefix}.q_projection_kv_insert"
++                ):
++                    q = self.wq_b(qr).view(-1, self.n_local_heads, self.head_dim)
++                    q = self._fused_qnorm_rope_kv_insert(
++                        q, kv, positions, attn_metadata
++                    )
++                    return q
+ 
+             # 3-way overlap (matches TRT-LLM PR #14142 Level 1): default runs
+             # wq_b+kv_insert; slot [0] runs the full indexer; slot [1] runs the
+@@ -467,7 +502,10 @@ class DeepseekV4Attention(nn.Module, AttentionLayerBase, ABC):
+             q, _ = execute_in_parallel(
+                 wq_b_kv_insert,
+                 [
+-                    lambda: indexer(
++                    lambda: profiled_call(
++                        "csa_indexer",
++                        f"{self.prefix}.indexer_total",
++                        indexer,
+                         hidden_states,
+                         qr,
+                         indexer_kv_score,
+@@ -475,7 +513,14 @@ class DeepseekV4Attention(nn.Module, AttentionLayerBase, ABC):
+                         positions,
+                         self.indexer_rotary_emb,
+                     ),
+-                    lambda: compressor(kv_score, positions, self.rotary_emb),
++                    lambda: profiled_call(
++                        self._profile_compressor_category(),
++                        f"{self.prefix}.compressor_total",
++                        compressor,
++                        kv_score,
++                        positions,
++                        self.rotary_emb,
++                    ),
+                 ],
+                 self.ln_events[0],
+                 [self.ln_events[1], self.ln_events[2]],
+@@ -490,25 +535,43 @@ class DeepseekV4Attention(nn.Module, AttentionLayerBase, ABC):
+             compressor = self.compressor
+ 
+             def wq_b_kv_insert() -> torch.Tensor:
+-                q = self.wq_b(qr).view(-1, self.n_local_heads, self.head_dim)
+-                q = self._fused_qnorm_rope_kv_insert(q, kv, positions, attn_metadata)
+-                return q
++                with profile_range(
++                    "attention_projection", f"{self.prefix}.q_projection_kv_insert"
++                ):
++                    q = self.wq_b(qr).view(-1, self.n_local_heads, self.head_dim)
++                    q = self._fused_qnorm_rope_kv_insert(
++                        q, kv, positions, attn_metadata
++                    )
++                    return q
+ 
+             q, _ = maybe_execute_in_parallel(
+                 wq_b_kv_insert,
+-                lambda: compressor(kv_score, positions, self.rotary_emb),
++                lambda: profiled_call(
++                    self._profile_compressor_category(),
++                    f"{self.prefix}.compressor_total",
++                    compressor,
++                    kv_score,
++                    positions,
++                    self.rotary_emb,
++                ),
+                 self.ln_events[0],
+                 self.ln_events[1],
+                 aux_stream,
+             )
+         else:
+             # SWA-only layer: no compressor, no overlap.
+-            q = self.wq_b(qr).view(-1, self.n_local_heads, self.head_dim)
+-            q = self._fused_qnorm_rope_kv_insert(q, kv, positions, attn_metadata)
++            with profile_range(
++                "attention_projection", f"{self.prefix}.q_projection_kv_insert"
++            ):
++                q = self.wq_b(qr).view(-1, self.n_local_heads, self.head_dim)
++                q = self._fused_qnorm_rope_kv_insert(q, kv, positions, attn_metadata)
+ 
+         # MLA attention writes into the pre-allocated `out` buffer
+         # ([num_tokens, padded_heads, head_dim]).
+-        self.forward_mqa(q, kv, positions, out)
++        with profile_range(
++            self._profile_attention_category(), f"{self.prefix}.sparse_attention"
++        ):
++            self.forward_mqa(q, kv, positions, out)
+ 
+     def _fused_qnorm_rope_kv_insert(
+         self,
+@@ -783,25 +846,45 @@ class DeepseekV4Indexer(nn.Module):
+ 
+         def wq_b_and_q_quant():
+             # ReplicatedLinear returns (output, bias); bias is None.
+-            q, _ = self.wq_b(qr)
+-            q = q.view(-1, self.n_head, self.head_dim)
+-            return fused_indexer_q_rope_quant(
+-                positions,
+-                q,
+-                rotary_emb.cos_sin_cache,
+-                indexer_weights,
+-                self.softmax_scale,
+-                self.n_head**-0.5,
+-                use_fp4=self.use_fp4_kv,
+-            )
++            with profile_range("csa_indexer", f"{self.prefix}.q_project_rope_quant"):
++                q, _ = self.wq_b(qr)
++                q = q.view(-1, self.n_head, self.head_dim)
++                if is_capture_enabled():
++                    capture_csa_queries(
++                        self.prefix,
++                        positions,
++                        q,
++                        rotary_emb.cos_sin_cache,
++                        indexer_weights,
++                        self.rope_dim,
++                        self.softmax_scale,
++                        self.n_head**-0.5,
++                    )
++                return fused_indexer_q_rope_quant(
++                    positions,
++                    q,
++                    rotary_emb.cos_sin_cache,
++                    indexer_weights,
++                    self.softmax_scale,
++                    self.n_head**-0.5,
++                    use_fp4=self.use_fp4_kv,
++                )
+ 
+         # compressor returns None and writes K to the indexer KV cache; the
+         # join orders that write before indexer_op (skip_k_cache_insert=True).
+         (q_quant, weights), k = maybe_execute_in_parallel(
+             wq_b_and_q_quant,
+-            lambda: compressor(compressed_kv_score, positions, rotary_emb),
++            lambda: profiled_call(
++                "csa_indexer",
++                f"{self.prefix}.key_compress_cache",
++                compressor,
++                compressed_kv_score,
++                positions,
++                rotary_emb,
++            ),
+             self.ln_events[0],
+             self.ln_events[1],
+             self.aux_stream,
+         )
+-        return self.indexer_op(hidden_states, q_quant, k, weights)
++        with profile_range("csa_indexer", f"{self.prefix}.score_topk"):
++            return self.indexer_op(hidden_states, q_quant, k, weights)
+diff --git a/vllm/models/deepseek_v4/compressor.py b/vllm/models/deepseek_v4/compressor.py
+index 24838c2..1403928 100644
+--- a/vllm/models/deepseek_v4/compressor.py
++++ b/vllm/models/deepseek_v4/compressor.py
+@@ -19,6 +19,7 @@ from vllm.models.deepseek_v4.common.ops.fused_indexer_q import MXFP4_BLOCK_SIZE
+ from vllm.models.deepseek_v4.common.ops.save_partial_states import (
+     save_partial_states,
+ )
++from vllm.models.deepseek_v4.profiling import profile_range
+ from vllm.platforms import current_platform
+ from vllm.v1.attention.backend import (
+     AttentionBackend,
+@@ -201,6 +202,12 @@ class DeepseekCompressor(nn.Module):
+         self.prefix = prefix
+         self.k_cache_prefix = k_cache_prefix
+         self.use_fp4_cache = use_fp4_cache
++        if ".indexer." in prefix:
++            self.profile_category = "csa_indexer"
++        elif compress_ratio == 4:
++            self.profile_category = "csa_compressor"
++        else:
++            self.profile_category = "hca_compressor"
+ 
+         config = vllm_config.model_config.hf_config
+         self.rope_head_dim = config.qk_rope_head_dim
+@@ -312,18 +319,19 @@ class DeepseekCompressor(nn.Module):
+         # GEMM; state_cache from this kernel) but neither emits/waits on PDL
+         # grid dependency primitives, so launch_pdl=True caused a
+         # read-after-write race and non-deterministic output.
+-        save_partial_states(
+-            kv=kv,
+-            score=score,
+-            ape=self.ape,
+-            positions=positions,
+-            state_cache=state_cache,
+-            slot_mapping=slot_mapping,
+-            block_size=block_size,
+-            state_width=state_width,
+-            compress_ratio=self.compress_ratio,
+-            pdl_kwargs=pdl_kwargs,
+-        )
++        with profile_range(self.profile_category, f"{self.prefix}.state_update"):
++            save_partial_states(
++                kv=kv,
++                score=score,
++                ape=self.ape,
++                positions=positions,
++                state_cache=state_cache,
++                slot_mapping=slot_mapping,
++                block_size=block_size,
++                state_width=state_width,
++                compress_ratio=self.compress_ratio,
++                pdl_kwargs=pdl_kwargs,
++            )
+ 
+         # Fused: compress → RMSNorm → RoPE → FP8 quant → KV cache write.
+         # RoPE requirements (kernel applies forward GPT-J style rotation):
+@@ -369,28 +377,31 @@ class DeepseekCompressor(nn.Module):
+             compress_norm_rope_store_fn = compress_norm_rope_store_triton
+             extra_kwargs = {}
+ 
+-        compress_norm_rope_store_fn(
+-            state_cache=state_cache,
+-            num_actual=num_actual,
+-            token_to_req_indices=token_to_req_indices,
+-            positions=positions,
+-            slot_mapping=slot_mapping,
+-            block_table=block_table,
+-            block_size=block_size,
+-            state_width=state_width,
+-            cos_sin_cache=cos_sin_cache,
+-            kv_cache=kv_cache,
+-            k_cache_metadata=k_cache_metadata,
+-            pdl_kwargs=pdl_kwargs,
+-            head_dim=self.head_dim,
+-            rope_head_dim=self.rope_head_dim,
+-            compress_ratio=self.compress_ratio,
+-            overlap=self.overlap,
+-            use_fp4_cache=self.use_fp4_cache,
+-            rms_norm_weight=self.norm.weight,
+-            rms_norm_eps=self.rms_norm_eps,
+-            quant_block=self._quant_block,
+-            token_stride=self._token_stride,
+-            scale_dim=self._scale_dim,
+-            **extra_kwargs,
+-        )
++        with profile_range(
++            self.profile_category, f"{self.prefix}.compress_norm_rope_cache_write"
++        ):
++            compress_norm_rope_store_fn(
++                state_cache=state_cache,
++                num_actual=num_actual,
++                token_to_req_indices=token_to_req_indices,
++                positions=positions,
++                slot_mapping=slot_mapping,
++                block_table=block_table,
++                block_size=block_size,
++                state_width=state_width,
++                cos_sin_cache=cos_sin_cache,
++                kv_cache=kv_cache,
++                k_cache_metadata=k_cache_metadata,
++                pdl_kwargs=pdl_kwargs,
++                head_dim=self.head_dim,
++                rope_head_dim=self.rope_head_dim,
++                compress_ratio=self.compress_ratio,
++                overlap=self.overlap,
++                use_fp4_cache=self.use_fp4_cache,
++                rms_norm_weight=self.norm.weight,
++                rms_norm_eps=self.rms_norm_eps,
++                quant_block=self._quant_block,
++                token_stride=self._token_stride,
++                scale_dim=self._scale_dim,
++                **extra_kwargs,
++            )
+diff --git a/vllm/models/deepseek_v4/nvidia/flashinfer_sparse.py b/vllm/models/deepseek_v4/nvidia/flashinfer_sparse.py
+index 1848c19..86dae1f 100644
+--- a/vllm/models/deepseek_v4/nvidia/flashinfer_sparse.py
++++ b/vllm/models/deepseek_v4/nvidia/flashinfer_sparse.py
+@@ -17,6 +17,7 @@ from vllm.models.deepseek_v4.nvidia.ops.o_proj import (
+     compute_fp8_einsum_recipe,
+     deep_gemm_fp8_o_proj,
+ )
++from vllm.models.deepseek_v4.profiling import profile_range
+ from vllm.models.deepseek_v4.sparse_mla import (
+     DeepseekV4FlashMLABackend,
+     DeepseekV4FlashMLAMetadata,
+@@ -385,26 +386,32 @@ class DeepseekV4FlashInferMLAAttention(DeepseekV4Attention):
+         if cached_sparse is None:
+             swa_block_span = _packed_block_span(swa_k_cache)
+             compressed_block_span = _packed_block_span(compressed_kv_cache)
+-            sparse_indices, sparse_topk_lens = build_flashinfer_mixed_sparse_indices(
+-                decode_swa_indices,
+-                decode_compressed_indices,
+-                decode_compressed_topk_lens,
+-                prefill_topk_indices[:num_prefill_tokens],
+-                query_start_loc,
+-                seq_lens,
+-                swa_metadata.token_to_req_indices[:num_tokens],
+-                swa_metadata.block_table[:num_reqs],
+-                swa_metadata.block_size,
+-                compressed_block_table,
+-                compressed_block_size,
+-                self.window_size,
+-                self.compress_ratio,
+-                top_k,
+-                decode_compressed_indices_are_local=decode_compressed_indices_are_local,
+-                decode_is_valid_token=decode_is_valid_token,
+-                swa_block_span=swa_block_span,
+-                compressed_block_span=compressed_block_span,
+-            )
++            with profile_range(
++                self._profile_attention_category(),
++                f"{self.prefix}.build_mixed_sparse_indices",
++            ):
++                sparse_indices, sparse_topk_lens = build_flashinfer_mixed_sparse_indices(
++                    decode_swa_indices,
++                    decode_compressed_indices,
++                    decode_compressed_topk_lens,
++                    prefill_topk_indices[:num_prefill_tokens],
++                    query_start_loc,
++                    seq_lens,
++                    swa_metadata.token_to_req_indices[:num_tokens],
++                    swa_metadata.block_table[:num_reqs],
++                    swa_metadata.block_size,
++                    compressed_block_table,
++                    compressed_block_size,
++                    self.window_size,
++                    self.compress_ratio,
++                    top_k,
++                    decode_compressed_indices_are_local=(
++                        decode_compressed_indices_are_local
++                    ),
++                    decode_is_valid_token=decode_is_valid_token,
++                    swa_block_span=swa_block_span,
++                    compressed_block_span=compressed_block_span,
++                )
+             if cache_key != "c4a":
+                 swa_metadata.flashinfer_sparse_index_cache[cache_key] = (
+                     sparse_indices,
+@@ -483,21 +490,25 @@ class DeepseekV4FlashInferMLAAttention(DeepseekV4Attention):
+             decode_cu = query_start_loc[: num_decodes + 1]
+             decode_cu_cpu = query_start_loc_cpu[: num_decodes + 1]
+             decode_lens_cpu = decode_cu_cpu[1:] - decode_cu_cpu[:-1]
+-            flashinfer_trtllm_batch_decode_sparse_mla_dsv4(
+-                query=query[:num_decode_tokens],
+-                swa_kv_cache=swa_k_cache,
+-                workspace_buffer=workspace,
+-                sparse_indices=sparse_indices[:num_decode_tokens],
+-                compressed_kv_cache=compressed_kv_cache,
+-                sparse_topk_lens=sparse_topk_lens[:num_decode_tokens],
+-                seq_lens=seq_lens[:num_decodes],
+-                out=output[:num_decode_tokens],
+-                bmm1_scale=bmm1_scale,
+-                bmm2_scale=bmm2_scale,
+-                sinks=self.attn_sink,
+-                cum_seq_lens_q=decode_cu,
+-                max_q_len=int(decode_lens_cpu.max().item()),
+-            )
++            with profile_range(
++                self._profile_attention_category(),
++                f"{self.prefix}.decode_attention_kernel",
++            ):
++                flashinfer_trtllm_batch_decode_sparse_mla_dsv4(
++                    query=query[:num_decode_tokens],
++                    swa_kv_cache=swa_k_cache,
++                    workspace_buffer=workspace,
++                    sparse_indices=sparse_indices[:num_decode_tokens],
++                    compressed_kv_cache=compressed_kv_cache,
++                    sparse_topk_lens=sparse_topk_lens[:num_decode_tokens],
++                    seq_lens=seq_lens[:num_decodes],
++                    out=output[:num_decode_tokens],
++                    bmm1_scale=bmm1_scale,
++                    bmm2_scale=bmm2_scale,
++                    sinks=self.attn_sink,
++                    cum_seq_lens_q=decode_cu,
++                    max_q_len=int(decode_lens_cpu.max().item()),
++                )
+ 
+         if num_prefill_tokens > 0:
+             # The prefill query view re-anchors at offset 0, so rebase the
+@@ -508,21 +519,25 @@ class DeepseekV4FlashInferMLAAttention(DeepseekV4Attention):
+             )
+             prefill_cu_cpu = query_start_loc_cpu[num_decodes : num_reqs + 1]
+             prefill_lens_cpu = prefill_cu_cpu[1:] - prefill_cu_cpu[:-1]
+-            flashinfer_trtllm_batch_decode_sparse_mla_dsv4(
+-                query=query[num_decode_tokens:num_tokens],
+-                swa_kv_cache=swa_k_cache,
+-                workspace_buffer=workspace,
+-                sparse_indices=sparse_indices[num_decode_tokens:num_tokens],
+-                compressed_kv_cache=compressed_kv_cache,
+-                sparse_topk_lens=sparse_topk_lens[num_decode_tokens:num_tokens],
+-                seq_lens=seq_lens[num_decodes:num_reqs],
+-                out=output[num_decode_tokens:num_tokens],
+-                bmm1_scale=bmm1_scale,
+-                bmm2_scale=bmm2_scale,
+-                sinks=self.attn_sink,
+-                cum_seq_lens_q=prefill_cu,
+-                max_q_len=int(prefill_lens_cpu.max().item()),
+-            )
++            with profile_range(
++                self._profile_attention_category(),
++                f"{self.prefix}.prefill_attention_kernel",
++            ):
++                flashinfer_trtllm_batch_decode_sparse_mla_dsv4(
++                    query=query[num_decode_tokens:num_tokens],
++                    swa_kv_cache=swa_k_cache,
++                    workspace_buffer=workspace,
++                    sparse_indices=sparse_indices[num_decode_tokens:num_tokens],
++                    compressed_kv_cache=compressed_kv_cache,
++                    sparse_topk_lens=sparse_topk_lens[num_decode_tokens:num_tokens],
++                    seq_lens=seq_lens[num_decodes:num_reqs],
++                    out=output[num_decode_tokens:num_tokens],
++                    bmm1_scale=bmm1_scale,
++                    bmm2_scale=bmm2_scale,
++                    sinks=self.attn_sink,
++                    cum_seq_lens_q=prefill_cu,
++                    max_q_len=int(prefill_lens_cpu.max().item()),
++                )
+ 
+ 
+ class DeepseekV4FlashInferSM120Attention(DeepseekV4Attention):
+@@ -766,20 +781,23 @@ class DeepseekV4FlashInferSM120Attention(DeepseekV4Attention):
+             raise RuntimeError(
+                 "Compressed sparse MLA decode requires compressed sparse indices."
+             )
+-        flashinfer_trtllm_batch_decode_sparse_mla_dsv4(
+-            query=q,
+-            swa_kv_cache=swa_cache,
+-            workspace_buffer=self._get_workspace(q.device),
+-            sparse_indices=swa_indices,
+-            compressed_kv_cache=extra_cache,
+-            out=output,
+-            bmm1_scale=self.scale,
+-            sinks=self.attn_sink,
+-            kv_layout="NHD",
+-            swa_topk_lens=swa_lens,
+-            extra_sparse_indices=extra_sparse_indices,
+-            extra_sparse_topk_lens=extra_sparse_lengths,
+-        )
++        with profile_range(
++            self._profile_attention_category(), f"{self.prefix}.decode_attention_kernel"
++        ):
++            flashinfer_trtllm_batch_decode_sparse_mla_dsv4(
++                query=q,
++                swa_kv_cache=swa_cache,
++                workspace_buffer=self._get_workspace(q.device),
++                sparse_indices=swa_indices,
++                compressed_kv_cache=extra_cache,
++                out=output,
++                bmm1_scale=self.scale,
++                sinks=self.attn_sink,
++                kv_layout="NHD",
++                swa_topk_lens=swa_lens,
++                extra_sparse_indices=extra_sparse_indices,
++                extra_sparse_topk_lens=extra_sparse_lengths,
++            )
+ 
+     def _forward_prefill(
+         self,
+@@ -885,17 +903,21 @@ class DeepseekV4FlashInferSM120Attention(DeepseekV4Attention):
+                 raise RuntimeError(
+                     "Compressed sparse MLA prefill requires compressed sparse indices."
+                 )
+-            flashinfer_trtllm_batch_decode_sparse_mla_dsv4(
+-                query=q_chunk,
+-                swa_kv_cache=swa_kv_paged,
+-                workspace_buffer=self._get_workspace(q.device),
+-                sparse_indices=swa_indices_chunk,
+-                compressed_kv_cache=extra_kv_paged,
+-                out=output[query_start:query_end],
+-                bmm1_scale=self.scale,
+-                sinks=self.attn_sink,
+-                kv_layout="NHD",
+-                swa_topk_lens=swa_lens_chunk,
+-                extra_sparse_indices=extra_sparse_indices_chunk,
+-                extra_sparse_topk_lens=extra_sparse_lengths_chunk,
+-            )
++            with profile_range(
++                self._profile_attention_category(),
++                f"{self.prefix}.prefill_attention_kernel",
++            ):
++                flashinfer_trtllm_batch_decode_sparse_mla_dsv4(
++                    query=q_chunk,
++                    swa_kv_cache=swa_kv_paged,
++                    workspace_buffer=self._get_workspace(q.device),
++                    sparse_indices=swa_indices_chunk,
++                    compressed_kv_cache=extra_kv_paged,
++                    out=output[query_start:query_end],
++                    bmm1_scale=self.scale,
++                    sinks=self.attn_sink,
++                    kv_layout="NHD",
++                    swa_topk_lens=swa_lens_chunk,
++                    extra_sparse_indices=extra_sparse_indices_chunk,
++                    extra_sparse_topk_lens=extra_sparse_lengths_chunk,
++                )
+diff --git a/vllm/models/deepseek_v4/nvidia/flashmla.py b/vllm/models/deepseek_v4/nvidia/flashmla.py
+index 9fa4e1c..7bf17f4 100644
+--- a/vllm/models/deepseek_v4/nvidia/flashmla.py
++++ b/vllm/models/deepseek_v4/nvidia/flashmla.py
+@@ -16,6 +16,12 @@ from vllm.models.deepseek_v4.nvidia.ops.o_proj import (
+     compute_fp8_einsum_recipe,
+     deep_gemm_fp8_o_proj,
+ )
++from vllm.models.deepseek_v4.profiling import profile_range
++from vllm.models.deepseek_v4.research_capture import (
++    capture_csa_attn_prefill,
++    capture_hca_prefill,
++    is_capture_enabled,
++)
+ from vllm.models.deepseek_v4.sparse_mla import (
+     DeepseekV4FlashMLABackend,
+     DeepseekV4FlashMLAMetadata,
+@@ -164,14 +170,17 @@ class DeepseekV4FlashMLAAttention(DeepseekV4Attention):
+             if self.compress_ratio == 4:
+                 # C4A: local indices differ per layer (filled by Indexer).
+                 assert self.topk_indices_buffer is not None
+-                global_indices, topk_lens = compute_global_topk_indices_and_lens(
+-                    self.topk_indices_buffer[:num_decode_tokens],
+-                    swa_metadata.token_to_req_indices,
+-                    attn_metadata.block_table[:num_decodes],
+-                    block_size,
+-                    is_valid,
+-                )
+-                topk_indices = global_indices.view(num_decode_tokens, 1, -1)
++                with profile_range(
++                    "csa_attention", f"{self.prefix}.decode_topk_globalize"
++                ):
++                    global_indices, topk_lens = compute_global_topk_indices_and_lens(
++                        self.topk_indices_buffer[:num_decode_tokens],
++                        swa_metadata.token_to_req_indices,
++                        attn_metadata.block_table[:num_decodes],
++                        block_size,
++                        is_valid,
++                    )
++                    topk_indices = global_indices.view(num_decode_tokens, 1, -1)
+             else:
+                 # C128A: pre-computed during metadata build.
+                 topk_indices = attn_metadata.c128a_global_decode_topk_indices
+@@ -216,23 +225,26 @@ class DeepseekV4FlashMLAAttention(DeepseekV4Attention):
+             "allocate one for this layer type."
+         )
+ 
+-        out, _ = flash_mla_with_kvcache(
+-            q=q,
+-            k_cache=swa_cache,
+-            block_table=None,
+-            head_dim_v=512,
+-            tile_scheduler_metadata=tile_metadata,
+-            cache_seqlens=None,
+-            is_fp8_kvcache=True,
+-            indices=swa_indices,
+-            topk_length=swa_lens,
+-            softmax_scale=self.scale,
+-            attn_sink=self.attn_sink,
+-            extra_k_cache=kv_cache if not swa_only else None,
+-            extra_indices_in_kvcache=topk_indices,
+-            extra_topk_length=topk_lens,
+-            out=output.unsqueeze(1),
+-        )
++        with profile_range(
++            self._profile_attention_category(), f"{self.prefix}.decode_attention_kernel"
++        ):
++            out, _ = flash_mla_with_kvcache(
++                q=q,
++                k_cache=swa_cache,
++                block_table=None,
++                head_dim_v=512,
++                tile_scheduler_metadata=tile_metadata,
++                cache_seqlens=None,
++                is_fp8_kvcache=True,
++                indices=swa_indices,
++                topk_length=swa_lens,
++                softmax_scale=self.scale,
++                attn_sink=self.attn_sink,
++                extra_k_cache=kv_cache if not swa_only else None,
++                extra_indices_in_kvcache=topk_indices,
++                extra_topk_length=topk_lens,
++                out=output.unsqueeze(1),
++            )
+ 
+     def _forward_prefill(
+         self,
+@@ -293,27 +305,36 @@ class DeepseekV4FlashMLAAttention(DeepseekV4Attention):
+                 # Gather compressed KV
+                 assert attn_metadata is not None
+                 block_table = attn_metadata.block_table[num_decodes:]
+-                dequantize_and_gather_k_cache(
+-                    kv[:chunk_size],
+-                    compressed_k_cache,
+-                    seq_lens=seq_lens[chunk_start:chunk_end] // self.compress_ratio,
+-                    gather_lens=None,
+-                    block_table=block_table[chunk_start:chunk_end],
+-                    block_size=attn_metadata.block_size // self.compress_ratio,
+-                    offset=0,
+-                )
++                with profile_range(
++                    self._profile_attention_category(),
++                    f"{self.prefix}.prefill_compressed_kv_gather",
++                ):
++                    dequantize_and_gather_k_cache(
++                        kv[:chunk_size],
++                        compressed_k_cache,
++                        seq_lens=seq_lens[chunk_start:chunk_end]
++                        // self.compress_ratio,
++                        gather_lens=None,
++                        block_table=block_table[chunk_start:chunk_end],
++                        block_size=attn_metadata.block_size // self.compress_ratio,
++                        offset=0,
++                    )
+ 
+             # Gather SWA KV
+             swa_block_table = swa_metadata.block_table[num_decodes:]
+-            dequantize_and_gather_k_cache(
+-                kv[:chunk_size],
+-                swa_k_cache,
+-                seq_lens=seq_lens[chunk_start:chunk_end],
+-                gather_lens=gather_lens[chunk_start:chunk_end],
+-                block_table=swa_block_table[chunk_start:chunk_end],
+-                block_size=swa_metadata.block_size,
+-                offset=chunk_N,
+-            )
++            with profile_range(
++                self._profile_attention_category(),
++                f"{self.prefix}.prefill_swa_kv_gather",
++            ):
++                dequantize_and_gather_k_cache(
++                    kv[:chunk_size],
++                    swa_k_cache,
++                    seq_lens=seq_lens[chunk_start:chunk_end],
++                    gather_lens=gather_lens[chunk_start:chunk_end],
++                    block_table=swa_block_table[chunk_start:chunk_end],
++                    block_size=swa_metadata.block_size,
++                    offset=chunk_N,
++                )
+ 
+             # Combine the topk indices and SWA indices for gathered KV cache
+             query_start = (
+@@ -323,25 +344,70 @@ class DeepseekV4FlashMLAAttention(DeepseekV4Attention):
+                 query_start_loc_cpu[num_decodes + chunk_end] - prefill_token_base
+             )
+ 
+-            combined_indices, combined_lens = combine_topk_swa_indices(
+-                topk_indices[query_start:query_end],
+-                query_start_loc[
+-                    num_decodes + chunk_start : num_decodes + chunk_end + 1
+-                ],
+-                seq_lens[chunk_start:chunk_end],
+-                gather_lens[chunk_start:chunk_end],
+-                self.window_size,
+-                self.compress_ratio,
+-                top_k,
+-                chunk_M,
+-                chunk_N,
+-            )
+-            flash_mla_sparse_fwd(
+-                q=q[query_start:query_end],
+-                kv=kv.view(-1, 1, q.shape[-1]),
+-                indices=combined_indices.unsqueeze(1),
+-                sm_scale=self.scale,
+-                attn_sink=self.attn_sink,
+-                topk_length=combined_lens,
+-                out=output[query_start:query_end],
+-            )
++            with profile_range(
++                self._profile_attention_category(),
++                f"{self.prefix}.prefill_combine_sparse_indices",
++            ):
++                combined_indices, combined_lens = combine_topk_swa_indices(
++                    topk_indices[query_start:query_end],
++                    query_start_loc[
++                        num_decodes + chunk_start : num_decodes + chunk_end + 1
++                    ],
++                    seq_lens[chunk_start:chunk_end],
++                    gather_lens[chunk_start:chunk_end],
++                    self.window_size,
++                    self.compress_ratio,
++                    top_k,
++                    chunk_M,
++                    chunk_N,
++                )
++            if self.compress_ratio == 128 and is_capture_enabled():
++                capture_hca_prefill(
++                    self.prefix,
++                    q,
++                    positions,
++                    kv[:chunk_size],
++                    chunk_N,
++                    combined_indices,
++                    combined_lens,
++                    query_start,
++                    query_end,
++                    self.scale,
++                    self.attn_sink,
++                    self.compress_ratio,
++                    self.n_local_heads,
++                )
++            with profile_range(
++                self._profile_attention_category(),
++                f"{self.prefix}.prefill_attention_kernel",
++            ):
++                flash_mla_sparse_fwd(
++                    q=q[query_start:query_end],
++                    kv=kv.view(-1, 1, q.shape[-1]),
++                    indices=combined_indices.unsqueeze(1),
++                    sm_scale=self.scale,
++                    attn_sink=self.attn_sink,
++                    topk_length=combined_lens,
++                    out=output[query_start:query_end],
++                )
++            if self.compress_ratio == 4 and is_capture_enabled():
++                # Post-kernel: attn_out_prod enables the offline smoke check
++                # (reference recompute vs production kernel output).
++                capture_csa_attn_prefill(
++                    self.prefix,
++                    q,
++                    positions,
++                    kv[:chunk_size],
++                    chunk_N,
++                    combined_indices,
++                    combined_lens,
++                    topk_indices,
++                    query_start,
++                    query_end,
++                    self.scale,
++                    self.attn_sink,
++                    self.compress_ratio,
++                    self.n_local_heads,
++                    self.window_size,
++                    attn_out=output,
++                )
+diff --git a/vllm/models/deepseek_v4/nvidia/model.py b/vllm/models/deepseek_v4/nvidia/model.py
+index 5f4a638..bb57777 100644
+--- a/vllm/models/deepseek_v4/nvidia/model.py
++++ b/vllm/models/deepseek_v4/nvidia/model.py
+@@ -71,6 +71,7 @@ from vllm.models.deepseek_v4.nvidia.flashinfer_sparse import (
+ )
+ from vllm.models.deepseek_v4.nvidia.flashmla import DeepseekV4FlashMLAAttention
+ from vllm.models.deepseek_v4.nvidia.ops.prepare_megamoe import prepare_megamoe_inputs
++from vllm.models.deepseek_v4.profiling import profile_range
+ from vllm.platforms import current_platform
+ from vllm.sequence import IntermediateTensors
+ from vllm.utils.math_utils import cdiv
+@@ -699,34 +700,37 @@ class DeepseekV4MoE(nn.Module):
+             return self._forward_fused_moe(hidden_states, input_ids)
+ 
+         org_shape = hidden_states.shape
+-        router_logits, _ = self.gate(hidden_states)
+-        topk_weights, topk_ids = fused_topk_bias(
+-            hidden_states=hidden_states,
+-            gating_output=router_logits,
+-            scoring_func=self.scoring_func,
+-            e_score_correction_bias=self.gate.e_score_correction_bias.data
+-            if self.gate.e_score_correction_bias is not None
+-            else None,
+-            topk=self.n_activated_experts,
+-            renormalize=self.renormalize,
+-            indices_type=self.hash_indices_dtype,
+-            input_tokens=input_ids,
+-            hash_indices_table=self.gate.tid2eid,
+-            routed_scaling_factor=self.routed_scaling_factor,
+-        )
++        with profile_range("moe_router", f"{self.prefix}.gate_topk"):
++            router_logits, _ = self.gate(hidden_states)
++            topk_weights, topk_ids = fused_topk_bias(
++                hidden_states=hidden_states,
++                gating_output=router_logits,
++                scoring_func=self.scoring_func,
++                e_score_correction_bias=self.gate.e_score_correction_bias.data
++                if self.gate.e_score_correction_bias is not None
++                else None,
++                topk=self.n_activated_experts,
++                renormalize=self.renormalize,
++                indices_type=self.hash_indices_dtype,
++                input_tokens=input_ids,
++                hash_indices_table=self.gate.tid2eid,
++                routed_scaling_factor=self.routed_scaling_factor,
++            )
+         activation_clamp = (
+             float(self.swiglu_limit) if self.swiglu_limit is not None else None
+         )
+-        final_hidden_states = self.experts(
+-            hidden_states,
+-            topk_weights,
+-            topk_ids,
+-            activation_clamp=activation_clamp,
+-        )
++        with profile_range("moe_experts", f"{self.prefix}.mega_moe"):
++            final_hidden_states = self.experts(
++                hidden_states,
++                topk_weights,
++                topk_ids,
++                activation_clamp=activation_clamp,
++            )
+ 
+         if self.shared_experts is not None:
+-            shared_output = self.shared_experts(hidden_states)
+-            final_hidden_states += shared_output
++            with profile_range("moe_shared", f"{self.prefix}.shared_experts"):
++                shared_output = self.shared_experts(hidden_states)
++                final_hidden_states += shared_output
+ 
+         return final_hidden_states.view(org_shape)
+ 
+@@ -735,19 +739,21 @@ class DeepseekV4MoE(nn.Module):
+     ) -> torch.Tensor:
+         org_shape = hidden_states.shape
+         if self.experts.is_internal_router:
+-            # In this case, the gate/router runs inside the FusedMoE class
+-            final_hidden_states = self.experts(
+-                hidden_states=hidden_states,
+-                router_logits=hidden_states,
+-                input_ids=input_ids,
+-            )
++            with profile_range("moe_experts", f"{self.prefix}.fused_router_experts"):
++                final_hidden_states = self.experts(
++                    hidden_states=hidden_states,
++                    router_logits=hidden_states,
++                    input_ids=input_ids,
++                )
+         else:
+-            router_logits, _ = self.gate(hidden_states)
+-            final_hidden_states = self.experts(
+-                hidden_states=hidden_states,
+-                router_logits=router_logits,
+-                input_ids=input_ids,
+-            )
++            with profile_range("moe_router", f"{self.prefix}.gate"):
++                router_logits, _ = self.gate(hidden_states)
++            with profile_range("moe_experts", f"{self.prefix}.experts"):
++                final_hidden_states = self.experts(
++                    hidden_states=hidden_states,
++                    router_logits=router_logits,
++                    input_ids=input_ids,
++                )
+ 
+         return final_hidden_states.view(org_shape)
+ 
+@@ -801,6 +807,7 @@ class DeepseekV4DecoderLayer(nn.Module):
+         super().__init__()
+ 
+         config = vllm_config.model_config.hf_config
++        self.profile_name = prefix
+         self.hidden_size = config.hidden_size
+ 
+         self.rms_norm_eps = config.rms_norm_eps
+@@ -874,31 +881,57 @@ class DeepseekV4DecoderLayer(nn.Module):
+     ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
+         attn_norm_weight = self.attn_norm.weight.data
+         attn_norm_eps = self.attn_norm.variance_epsilon
+-        if residual is None:
+-            # Run standalone mhc_pre on first layer
+-            residual = x
+-            post_mix, res_mix, x = mhc_pre_tilelang(
+-                x,
+-                self.hc_attn_fn,
+-                self.hc_attn_scale,
+-                self.hc_attn_base,
+-                self.rms_norm_eps,
+-                self.hc_eps,
+-                self.hc_eps,
+-                self.hc_post_alpha,
+-                self.hc_sinkhorn_iters,
+-                norm_weight=attn_norm_weight,
+-                norm_eps=attn_norm_eps,
+-            )
+-        else:
++        with profile_range("mhc", f"{self.profile_name}.attn_pre"):
++            if residual is None:
++                # Run standalone mhc_pre on first layer
++                residual = x
++                post_mix, res_mix, x = mhc_pre_tilelang(
++                    x,
++                    self.hc_attn_fn,
++                    self.hc_attn_scale,
++                    self.hc_attn_base,
++                    self.rms_norm_eps,
++                    self.hc_eps,
++                    self.hc_eps,
++                    self.hc_post_alpha,
++                    self.hc_sinkhorn_iters,
++                    norm_weight=attn_norm_weight,
++                    norm_eps=attn_norm_eps,
++                )
++            else:
++                residual, post_mix, res_mix, x = mhc_fused_post_pre_tilelang(
++                    x,
++                    residual,
++                    post_mix,
++                    res_mix,
++                    self.hc_attn_fn,
++                    self.hc_attn_scale,
++                    self.hc_attn_base,
++                    self.rms_norm_eps,
++                    self.hc_eps,
++                    self.hc_eps,
++                    self.hc_post_alpha,
++                    self.hc_sinkhorn_iters,
++                    n_splits=1,
++                    tile_n=1,
++                    norm_weight=attn_norm_weight,
++                    norm_eps=attn_norm_eps,
++                )
++
++        # attn_norm is fused into mhc_pre_tilelang / mhc_fused_post_pre above.
++        x = self.attn(positions, x, None)
++
++        ffn_norm_weight = self.ffn_norm.weight.data
++        ffn_norm_eps = self.ffn_norm.variance_epsilon
++        with profile_range("mhc", f"{self.profile_name}.ffn_pre"):
+             residual, post_mix, res_mix, x = mhc_fused_post_pre_tilelang(
+                 x,
+                 residual,
+                 post_mix,
+                 res_mix,
+-                self.hc_attn_fn,
+-                self.hc_attn_scale,
+-                self.hc_attn_base,
++                self.hc_ffn_fn,
++                self.hc_ffn_scale,
++                self.hc_ffn_base,
+                 self.rms_norm_eps,
+                 self.hc_eps,
+                 self.hc_eps,
+@@ -906,34 +939,10 @@ class DeepseekV4DecoderLayer(nn.Module):
+                 self.hc_sinkhorn_iters,
+                 n_splits=1,
+                 tile_n=1,
+-                norm_weight=attn_norm_weight,
+-                norm_eps=attn_norm_eps,
++                norm_weight=ffn_norm_weight,
++                norm_eps=ffn_norm_eps,
+             )
+ 
+-        # attn_norm is fused into mhc_pre_tilelang / mhc_fused_post_pre above.
+-        x = self.attn(positions, x, None)
+-
+-        ffn_norm_weight = self.ffn_norm.weight.data
+-        ffn_norm_eps = self.ffn_norm.variance_epsilon
+-        residual, post_mix, res_mix, x = mhc_fused_post_pre_tilelang(
+-            x,
+-            residual,
+-            post_mix,
+-            res_mix,
+-            self.hc_ffn_fn,
+-            self.hc_ffn_scale,
+-            self.hc_ffn_base,
+-            self.rms_norm_eps,
+-            self.hc_eps,
+-            self.hc_eps,
+-            self.hc_post_alpha,
+-            self.hc_sinkhorn_iters,
+-            n_splits=1,
+-            tile_n=1,
+-            norm_weight=ffn_norm_weight,
+-            norm_eps=ffn_norm_eps,
+-        )
+-
+         x = self.ffn(x, input_ids)
+         return x, residual, post_mix, res_mix
+ 
+@@ -1069,8 +1078,10 @@ class DeepseekV4Model(nn.Module, EagleModelMixin):
+             if inputs_embeds is not None:
+                 hidden_states = inputs_embeds
+             else:
+-                hidden_states = self.embed_input_ids(input_ids)
+-            hidden_states = hidden_states.unsqueeze(-2).repeat(1, self.hc_mult, 1)
++                with profile_range("embedding", "token_embedding"):
++                    hidden_states = self.embed_input_ids(input_ids)
++            with profile_range("mhc", "expand_residual_streams"):
++                hidden_states = hidden_states.unsqueeze(-2).repeat(1, self.hc_mult, 1)
+         else:
+             assert intermediate_tensors is not None
+             hidden_states = intermediate_tensors["hidden_states"]
+@@ -1105,9 +1116,10 @@ class DeepseekV4Model(nn.Module, EagleModelMixin):
+             if self.end_layer in self.aux_hidden_state_layers:
+                 hidden_states = final_aux_recon
+             else:
+-                hidden_states = mhc_post_tilelang(
+-                    hidden_states, residual, post_mix, res_mix
+-                )
++                with profile_range("mhc", "final_post"):
++                    hidden_states = mhc_post_tilelang(
++                        hidden_states, residual, post_mix, res_mix
++                    )
+ 
+         if not get_pp_group().is_last_rank:
+             return IntermediateTensors({"hidden_states": hidden_states})
+@@ -1116,15 +1128,16 @@ class DeepseekV4Model(nn.Module, EagleModelMixin):
+         num_tokens = hidden_states.shape[0]
+         self._mtp_hidden_buffer[:num_tokens].copy_(hidden_states.flatten(1))
+ 
+-        hidden_states = hc_head_fused_kernel_tilelang(
+-            hidden_states,
+-            self.hc_head_fn,
+-            self.hc_head_scale,
+-            self.hc_head_base,
+-            self.rms_norm_eps,
+-            self.hc_eps,
+-        )
+-        hidden_states = self.norm(hidden_states)
++        with profile_range("mhc", "hc_head_and_final_norm"):
++            hidden_states = hc_head_fused_kernel_tilelang(
++                hidden_states,
++                self.hc_head_fn,
++                self.hc_head_scale,
++                self.hc_head_base,
++                self.rms_norm_eps,
++                self.hc_eps,
++            )
++            hidden_states = self.norm(hidden_states)
+         if len(aux_hidden_states) > 0:
+             return hidden_states, aux_hidden_states
+         return hidden_states
+@@ -1415,7 +1428,8 @@ class DeepseekV4ForCausalLM(
+         self,
+         hidden_states: torch.Tensor,
+     ) -> torch.Tensor | None:
+-        logits = self.logits_processor(self.lm_head, hidden_states)
++        with profile_range("output_head", "lm_head_logits"):
++            logits = self.logits_processor(self.lm_head, hidden_states)
+         return logits
+ 
+     def forward(
+diff --git a/vllm/models/deepseek_v4/sparse_mla.py b/vllm/models/deepseek_v4/sparse_mla.py
+index 1aaf3f1..f0f5b4d 100644
+--- a/vllm/models/deepseek_v4/sparse_mla.py
++++ b/vllm/models/deepseek_v4/sparse_mla.py
+@@ -9,6 +9,7 @@ import torch
+ 
+ from vllm.config import VllmConfig
+ from vllm.config.cache import CacheDType
++from vllm.models.deepseek_v4.profiling import profile_range
+ from vllm.platforms.interface import DeviceCapability
+ from vllm.triton_utils import tl, triton
+ from vllm.utils.math_utils import cdiv
+@@ -217,7 +218,8 @@ class DeepseekV4FlashMLAMetadataBuilder(
+ 
+         c128a_fields: dict[str, torch.Tensor | None] = {}
+         if self.compress_ratio == 128:
+-            c128a_fields = self._build_c128a_metadata(cm, req_id_per_token)
++            with profile_range("hca_attention", "c128_metadata_and_topk"):
++                c128a_fields = self._build_c128a_metadata(cm, req_id_per_token)
+ 
+         return DeepseekV4FlashMLAMetadata(
+             num_reqs=cm.num_reqs,

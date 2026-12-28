@@ -1,0 +1,18 @@
+2026-09-11T19:17:16+08:00
+vllm_commit=c9d909e802a39292f54101bff8a36096761ea605
+python=3.12
+gcc=11.4.0
+cuda_toolkit=13.0
+torch_backend=cu130
+torch_cuda_arch_list=9.0
+max_jobs=32
+nvcc_threads=2
+uv 0.12.13 (x86_64-unknown-linux-gnu)
+NVIDIA H20, 535.247.01
+NVIDIA H20, 535.247.01
+NVIDIA H20, 535.247.01
+NVIDIA H20, 535.247.01
+NVIDIA H20, 535.247.01
+NVIDIA H20, 535.247.01
+NVIDIA H20, 535.247.01
+NVIDIA H20, 535.247.01

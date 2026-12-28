@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "model": "${MODEL_PATH}",
+  "suite": "dsv4_diverse_mechanism",
+  "domains": 12,
+  "context_lengths": [4096, 8192, 16384, 32768, 65536],
+  "prompt_count": 60,
+  "dataset_tiers": {
+    "le32k": {
+      "path": "data/source/dsv4_diverse_capture_le32k.jsonl",
+      "sha256": "152efe662da8a690507e6fda47f51e78acaf5f81ee6e20cb5e99cde4a337c291",
+      "prompt_count": 48,
+      "context_lengths": [4096, 8192, 16384, 32768]
+    },
+    "eq64k": {
+      "path": "data/source/dsv4_diverse_capture_eq64k.jsonl",
+      "sha256": "c08c7d01b441f495f1f9c230e5267755627691828f2b031b3af9a1eca53a69ee",
+      "prompt_count": 12,
+      "context_lengths": [65536]
+    }
+  },
+  "runtime_manifest": "manifest.json",
+  "runtime_manifest_scope": "eq64k"
+}

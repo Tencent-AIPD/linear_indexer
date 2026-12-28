@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "model": "${V32_MODEL_PATH}",
+  "dataset": "data/source/dsv32_diverse_capture_eq64k.jsonl",
+  "dataset_sha256": "c08c7d01b441f495f1f9c230e5267755627691828f2b031b3af9a1eca53a69ee",
+  "prompts": [
+    "prompt_books_plen065536",
+    "prompt_code_completion_plen065536",
+    "prompt_code_repo_plen065536",
+    "prompt_dialogue_plen065536",
+    "prompt_gov_report_plen065536",
+    "prompt_math_plen065536",
+    "prompt_meetings_plen065536",
+    "prompt_news_plen065536",
+    "prompt_papers_plen065536",
+    "prompt_wiki_qa_plen065536",
+    "prompt_zh_legal_plen065536",
+    "prompt_zh_qa_plen065536"
+  ],
+  "input_length": 65536,
+  "tensor_parallel_size": 8,
+  "kv_cache_dtype": "fp8_ds_mla",
+  "capture_hca": false,
+  "engine_args": {
+    "model": "${V32_MODEL_PATH}",
+    "skip_tokenizer_init": true,
+    "tensor_parallel_size": 8,
+    "gpu_memory_utilization": 0.92,
+    "kv_cache_dtype": "fp8_ds_mla",
+    "max_model_len": 65537,
+    "max_num_batched_tokens": 8192,
+    "max_num_seqs": 1,
+    "enable_prefix_caching": false,
+    "enforce_eager": true,
+    "seed": 0,
+    "disable_log_stats": true
+  },
+  "capture_mode": "eager, batch_size=1, chunked prefill (max_num_batched_tokens=8192), hook-accumulated capture",
+  "sampling_note": "One token is sampled because vLLM generate requires output; capture uses prefill rows only."
+}

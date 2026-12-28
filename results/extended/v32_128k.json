@@ -1,0 +1,1118 @@
+{
+  "files": 732,
+  "domains": [
+    "books",
+    "code_completion",
+    "code_repo",
+    "dialogue",
+    "gov_report",
+    "math",
+    "meetings",
+    "news",
+    "papers",
+    "wiki_qa",
+    "zh_legal",
+    "zh_qa"
+  ],
+  "layers": 61,
+  "mechanism_rows": 23424,
+  "exact_dsa_reference": {
+    "recall": 1,
+    "iou": 1,
+    "cost": 64
+  },
+  "row_invariants": "pass: recall/IoU bounds, equal-K identity, final recall<=proposal coverage",
+  "signature_64k": {
+    "recall": 0.732301639077442,
+    "cone": 0.999969582088658,
+    "corr_ap": 0.8750882962609468,
+    "p_polar": 0.6200478142076503,
+    "a_wp": 0.8352083759861741,
+    "rho": 0.48101988504799004
+  },
+  "signature_128k": {
+    "recall": 0.7229499191534324,
+    "cone": 0.9999402663746818,
+    "corr_ap": 0.7135016871621326,
+    "p_polar": 0.5709955601092896,
+    "a_wp": 0.8834327515692532,
+    "rho": 0.5493615218295103
+  },
+  "signature_valid_file_counts": {
+    "64k": {
+      "recall": 732,
+      "cone": 732,
+      "corr_ap": 732,
+      "p_polar": 732,
+      "a_wp": 732,
+      "rho": 719
+    },
+    "128k": {
+      "recall": 732,
+      "cone": 732,
+      "corr_ap": 732,
+      "p_polar": 732,
+      "a_wp": 732,
+      "rho": 716
+    }
+  },
+  "proposals_64k": {
+    "lin1": {
+      "rows": 15372,
+      "recall": 0.7091793762095856,
+      "iou": 0.5620151375922035,
+      "cost": 1,
+      "mean_nv": 34614.46031746032,
+      "mean_candidates": 0,
+      "saturated_rows": 0
+    },
+    "misa4": {
+      "rows": 15372,
+      "recall": 0.529632592182621,
+      "iou": 0.37435815389995847,
+      "cost": 4.063392168884368,
+      "mean_nv": 34614.46031746032,
+      "mean_candidates": 0,
+      "saturated_rows": 0
+    },
+    "misa8": {
+      "rows": 15372,
+      "recall": 0.6501652888571754,
+      "iou": 0.4918547195740949,
+      "cost": 8.063392168884368,
+      "mean_nv": 34614.46031746032,
+      "mean_candidates": 0,
+      "saturated_rows": 0
+    },
+    "misa16": {
+      "rows": 15372,
+      "recall": 0.7720524800062614,
+      "iou": 0.6346889220317521,
+      "cost": 16.063392168884366,
+      "mean_nv": 34614.46031746032,
+      "mean_candidates": 0,
+      "saturated_rows": 0
+    },
+    "lin2_k4096": {
+      "rows": 15372,
+      "recall": 0.8950950985863095,
+      "iou": 0.8247647452497061,
+      "cost": 8.573251109385883,
+      "mean_nv": 34614.46031746032,
+      "mean_candidates": 4096,
+      "saturated_rows": 0
+    },
+    "misa2_h8_k4096": {
+      "rows": 15372,
+      "recall": 0.8451580808958659,
+      "iou": 0.7452990635285366,
+      "cost": 15.636643278270252,
+      "mean_nv": 34614.46031746032,
+      "mean_candidates": 4096,
+      "saturated_rows": 0
+    },
+    "hisa_k4096": {
+      "rows": 15372,
+      "recall": 0.6910273015669725,
+      "iou": 0.5459474423232056,
+      "cost": 8.171331878215595,
+      "mean_nv": 34614.46031746032,
+      "mean_candidates": 4148.52016653656,
+      "saturated_rows": 0
+    },
+    "lin2_k8192": {
+      "rows": 15372,
+      "recall": 0.9714593701209993,
+      "iou": 0.94948202056365,
+      "cost": 16.14650221877177,
+      "mean_nv": 34614.46031746032,
+      "mean_candidates": 8192,
+      "saturated_rows": 0
+    },
+    "misa2_h8_k8192": {
+      "rows": 15372,
+      "recall": 0.9544261304034933,
+      "iou": 0.9184026309707205,
+      "cost": 23.209894387656135,
+      "mean_nv": 34614.46031746032,
+      "mean_candidates": 8192,
+      "saturated_rows": 0
+    },
+    "hisa_k8192": {
+      "rows": 15372,
+      "recall": 0.8403966398931498,
+      "iou": 0.7435300607802904,
+      "cost": 15.723737086771015,
+      "mean_nv": 34614.46031746032,
+      "mean_candidates": 8233.245641425969,
+      "saturated_rows": 0
+    },
+    "lin2_k16384": {
+      "rows": 15372,
+      "recall": 0.9944270757098946,
+      "iou": 0.9896710849292774,
+      "cost": 31.293004437543537,
+      "mean_nv": 34614.46031746032,
+      "mean_candidates": 16384,
+      "saturated_rows": 0
+    },
+    "misa2_h8_k16384": {
+      "rows": 15372,
+      "recall": 0.992218756098751,
+      "iou": 0.9853939413699262,
+      "cost": 38.35639660642791,
+      "mean_nv": 34614.46031746032,
+      "mean_candidates": 16384,
+      "saturated_rows": 0
+    },
+    "hisa_k16384": {
+      "rows": 15372,
+      "recall": 0.9409851185393898,
+      "iou": 0.8986389121556889,
+      "cost": 30.806608501900012,
+      "mean_nv": 34614.46031746032,
+      "mean_candidates": 16390.830861306273,
+      "saturated_rows": 0
+    }
+  },
+  "proposals_128k": {
+    "matched_gt16k": {
+      "lin1": {
+        "rows": 16836,
+        "saturated_rows": 0,
+        "recall": 0.7028692004855667,
+        "iou": 0.5555566212728905,
+        "cost": 1,
+        "mean_nv": 55503.69927536232,
+        "mean_candidates": 0
+      },
+      "misa4": {
+        "rows": 16836,
+        "saturated_rows": 0,
+        "recall": 0.48990229966663695,
+        "iou": 0.3434908945834212,
+        "cost": 4.063118393792919,
+        "mean_nv": 55503.69927536232,
+        "mean_candidates": 0
+      },
+      "misa8": {
+        "rows": 16836,
+        "saturated_rows": 0,
+        "recall": 0.6251085842836779,
+        "iou": 0.4687195224972431,
+        "cost": 8.06311839379292,
+        "mean_nv": 55503.69927536232,
+        "mean_candidates": 0
+      },
+      "misa16": {
+        "rows": 16836,
+        "saturated_rows": 0,
+        "recall": 0.7569657804054556,
+        "iou": 0.6169890878917048,
+        "cost": 16.06311839379292,
+        "mean_nv": 55503.69927536232,
+        "mean_candidates": 0
+      },
+      "lin2_k4096": {
+        "rows": 16836,
+        "saturated_rows": 0,
+        "recall": 0.8863239428809545,
+        "iou": 0.812808059292567,
+        "cost": 5.7230005102806505,
+        "mean_nv": 55503.69927536232,
+        "mean_candidates": 4096,
+        "proposal_recall": 0.886329424299121
+      },
+      "misa2_h8_k4096": {
+        "rows": 16836,
+        "saturated_rows": 0,
+        "recall": 0.8154691595112408,
+        "iou": 0.7094529399061689,
+        "cost": 12.78611890407357,
+        "mean_nv": 55503.69927536232,
+        "mean_candidates": 4096,
+        "proposal_recall": 0.8154696525488536
+      },
+      "hisa_k4096": {
+        "rows": 16836,
+        "saturated_rows": 0,
+        "recall": 0.6837438944542201,
+        "iou": 0.5405770787687455,
+        "cost": 5.28144236020236,
+        "mean_nv": 55503.69927536232,
+        "mean_candidates": 4146.132157282014,
+        "proposal_recall": 0.6837438944542201
+      },
+      "lin2_k8192": {
+        "rows": 16836,
+        "saturated_rows": 0,
+        "recall": 0.9639495537835591,
+        "iou": 0.9377044440610683,
+        "cost": 10.446001020561301,
+        "mean_nv": 55503.69927536232,
+        "mean_candidates": 8192,
+        "proposal_recall": 0.9640918096359735
+      },
+      "misa2_h8_k8192": {
+        "rows": 16836,
+        "saturated_rows": 0,
+        "recall": 0.9307487779627732,
+        "iou": 0.8835309474139691,
+        "cost": 17.50911941435422,
+        "mean_nv": 55503.69927536232,
+        "mean_candidates": 8192,
+        "proposal_recall": 0.9307752279805922
+      },
+      "hisa_k8192": {
+        "rows": 16836,
+        "saturated_rows": 0,
+        "recall": 0.8273804552001663,
+        "iou": 0.7292087911875684,
+        "cost": 9.992879780836827,
+        "mean_nv": 55503.69927536232,
+        "mean_candidates": 8232.104122119268,
+        "proposal_recall": 0.8273805712090164
+      },
+      "lin2_k16384": {
+        "rows": 16836,
+        "saturated_rows": 0,
+        "recall": 0.9898207454450285,
+        "iou": 0.9819247895078106,
+        "cost": 19.892002041122602,
+        "mean_nv": 55503.69927536232,
+        "mean_candidates": 16384,
+        "proposal_recall": 0.9902642472788964
+      },
+      "misa2_h8_k16384": {
+        "rows": 16836,
+        "saturated_rows": 0,
+        "recall": 0.9797470589436327,
+        "iou": 0.9648087636647672,
+        "cost": 26.95512043491552,
+        "mean_nv": 55503.69927536232,
+        "mean_candidates": 16384,
+        "proposal_recall": 0.9800284674117219
+      },
+      "hisa_k16384": {
+        "rows": 16836,
+        "saturated_rows": 0,
+        "recall": 0.9233121176348301,
+        "iou": 0.8742799963493352,
+        "cost": 19.40531365184905,
+        "mean_nv": 55503.69927536232,
+        "mean_candidates": 16394.993169398906,
+        "proposal_recall": 0.9233678888895076
+      }
+    },
+    "long_gt64k": {
+      "lin1": {
+        "rows": 5856,
+        "saturated_rows": 0,
+        "recall": 0.6823436132545679,
+        "iou": 0.532977859446071,
+        "cost": 1,
+        "mean_nv": 100077.03125,
+        "mean_candidates": 0
+      },
+      "misa4": {
+        "rows": 5856,
+        "saturated_rows": 0,
+        "recall": 0.4017184731738815,
+        "iou": 0.2731832608446051,
+        "cost": 4.0628316000331,
+        "mean_nv": 100077.03125,
+        "mean_candidates": 0
+      },
+      "misa8": {
+        "rows": 5856,
+        "saturated_rows": 0,
+        "recall": 0.5678146445686049,
+        "iou": 0.4136939313188578,
+        "cost": 8.0628316000331,
+        "mean_nv": 100077.03125,
+        "mean_candidates": 0
+      },
+      "misa16": {
+        "rows": 5856,
+        "saturated_rows": 0,
+        "recall": 0.7223056313770065,
+        "iou": 0.5748108625777291,
+        "cost": 16.0628316000331,
+        "mean_nv": 100077.03125,
+        "mean_candidates": 0
+      },
+      "lin2_k4096": {
+        "rows": 5856,
+        "saturated_rows": 0,
+        "recall": 0.8619303051891223,
+        "iou": 0.7779194992174746,
+        "cost": 3.6194222263162907,
+        "mean_nv": 100077.03125,
+        "mean_candidates": 4096,
+        "proposal_recall": 0.8619339739690062
+      },
+      "misa2_h8_k4096": {
+        "rows": 5856,
+        "saturated_rows": 0,
+        "recall": 0.7491109045476861,
+        "iou": 0.626572550977879,
+        "cost": 10.68225382634939,
+        "mean_nv": 100077.03125,
+        "mean_candidates": 4096,
+        "proposal_recall": 0.7491109045476861
+      },
+      "hisa_k4096": {
+        "rows": 5856,
+        "saturated_rows": 0,
+        "recall": 0.6505548028998036,
+        "iou": 0.5084954176517763,
+        "cost": 3.146523843624932,
+        "mean_nv": 100077.03125,
+        "mean_candidates": 4137.7307035519125,
+        "proposal_recall": 0.6505548028998036
+      },
+      "lin2_k8192": {
+        "rows": 5856,
+        "saturated_rows": 0,
+        "recall": 0.9456038344753245,
+        "iou": 0.9083663053834018,
+        "cost": 6.2388444526325815,
+        "mean_nv": 100077.03125,
+        "mean_candidates": 8192,
+        "proposal_recall": 0.9457024746253843
+      },
+      "misa2_h8_k8192": {
+        "rows": 5856,
+        "saturated_rows": 0,
+        "recall": 0.8796654372918801,
+        "iou": 0.8067811331691184,
+        "cost": 13.30167605266568,
+        "mean_nv": 100077.03125,
+        "mean_candidates": 8192,
+        "proposal_recall": 0.8796723579448429
+      },
+      "hisa_k8192": {
+        "rows": 5856,
+        "saturated_rows": 0,
+        "recall": 0.7826815745869621,
+        "iou": 0.6749425128131444,
+        "cost": 5.764254695232674,
+        "mean_nv": 100077.03125,
+        "mean_candidates": 8231.085894808743,
+        "proposal_recall": 0.7826816579683231
+      },
+      "lin2_k16384": {
+        "rows": 5856,
+        "saturated_rows": 0,
+        "recall": 0.979278230927681,
+        "iou": 0.9639694787993509,
+        "cost": 11.477688905265163,
+        "mean_nv": 100077.03125,
+        "mean_candidates": 16384,
+        "proposal_recall": 0.979614758100666
+      },
+      "misa2_h8_k16384": {
+        "rows": 5856,
+        "saturated_rows": 0,
+        "recall": 0.9539039486744365,
+        "iou": 0.9216894778716523,
+        "cost": 18.54052050529826,
+        "mean_nv": 100077.03125,
+        "mean_candidates": 16384,
+        "proposal_recall": 0.9540265192751025
+      },
+      "hisa_k16384": {
+        "rows": 5856,
+        "saturated_rows": 0,
+        "recall": 0.8719040500661714,
+        "iou": 0.7989521256573683,
+        "cost": 10.998444372840904,
+        "mean_nv": 100077.03125,
+        "mean_candidates": 16415.807206284153,
+        "proposal_recall": 0.8719437395940062
+      }
+    },
+    "late_gt96k": {
+      "lin1": {
+        "rows": 2928,
+        "saturated_rows": 0,
+        "recall": 0.6769834424628586,
+        "iou": 0.5266698065134473,
+        "cost": 1,
+        "mean_nv": 116456.9375,
+        "mean_candidates": 0
+      },
+      "misa4": {
+        "rows": 2928,
+        "saturated_rows": 0,
+        "recall": 0.3631376672963627,
+        "iou": 0.24384983813697636,
+        "cost": 4.062924546680613,
+        "mean_nv": 116456.9375,
+        "mean_candidates": 0
+      },
+      "misa8": {
+        "rows": 2928,
+        "saturated_rows": 0,
+        "recall": 0.5459749815893955,
+        "iou": 0.39337606737241093,
+        "cost": 8.062924546680613,
+        "mean_nv": 116456.9375,
+        "mean_candidates": 0
+      },
+      "misa16": {
+        "rows": 2928,
+        "saturated_rows": 0,
+        "recall": 0.7089288430135758,
+        "iou": 0.5588162133862078,
+        "cost": 16.062924546680613,
+        "mean_nv": 116456.9375,
+        "mean_candidates": 0
+      },
+      "lin2_k4096": {
+        "rows": 2928,
+        "saturated_rows": 0,
+        "recall": 0.8557937705451674,
+        "iou": 0.7688574032643501,
+        "cost": 3.2509951371510177,
+        "mean_nv": 116456.9375,
+        "mean_candidates": 4096,
+        "proposal_recall": 0.8557957716978313
+      },
+      "misa2_h8_k4096": {
+        "rows": 2928,
+        "saturated_rows": 0,
+        "recall": 0.7244299383111339,
+        "iou": 0.5968002348089078,
+        "cost": 10.313919683831632,
+        "mean_nv": 116456.9375,
+        "mean_candidates": 4096,
+        "proposal_recall": 0.7244299383111339
+      },
+      "hisa_k4096": {
+        "rows": 2928,
+        "saturated_rows": 0,
+        "recall": 0.639219357016308,
+        "iou": 0.49670647189160805,
+        "cost": 2.771199806133927,
+        "mean_nv": 116456.9375,
+        "mean_candidates": 4132.085040983607,
+        "proposal_recall": 0.639219357016308
+      },
+      "lin2_k8192": {
+        "rows": 2928,
+        "saturated_rows": 0,
+        "recall": 0.940765547622097,
+        "iou": 0.9006021853783213,
+        "cost": 5.5019902743020355,
+        "mean_nv": 116456.9375,
+        "mean_candidates": 8192,
+        "proposal_recall": 0.9408507633730362
+      },
+      "misa2_h8_k8192": {
+        "rows": 2928,
+        "saturated_rows": 0,
+        "recall": 0.8583250619023224,
+        "iou": 0.7759587653829301,
+        "cost": 12.564914820982649,
+        "mean_nv": 116456.9375,
+        "mean_candidates": 8192,
+        "proposal_recall": 0.8583283971567623
+      },
+      "hisa_k8192": {
+        "rows": 2928,
+        "saturated_rows": 0,
+        "recall": 0.7708998716594092,
+        "iou": 0.6607012339456326,
+        "cost": 5.020176889242929,
+        "mean_nv": 116456.9375,
+        "mean_candidates": 8224.412909836066,
+        "proposal_recall": 0.7709000384221312
+      },
+      "lin2_k16384": {
+        "rows": 2928,
+        "saturated_rows": 0,
+        "recall": 0.9762216369962432,
+        "iou": 0.9588636699658708,
+        "cost": 10.003980548604071,
+        "mean_nv": 116456.9375,
+        "mean_candidates": 16384,
+        "proposal_recall": 0.9765271463029371
+      },
+      "misa2_h8_k16384": {
+        "rows": 2928,
+        "saturated_rows": 0,
+        "recall": 0.9397979903090847,
+        "iou": 0.8989208058364065,
+        "cost": 17.066905095284685,
+        "mean_nv": 116456.9375,
+        "mean_candidates": 16384,
+        "proposal_recall": 0.939881371670082
+      },
+      "hisa_k16384": {
+        "rows": 2928,
+        "saturated_rows": 0,
+        "recall": 0.8595951267930327,
+        "iou": 0.7818403389152346,
+        "cost": 9.516449343759254,
+        "mean_nv": 116456.9375,
+        "mean_candidates": 16406.008538251364,
+        "proposal_recall": 0.8596328151682036
+      }
+    }
+  },
+  "sanity": {
+    "matched_gt16k": {
+      "rows": 16836,
+      "native_topk_agreement": 0.9993637204595064,
+      "native_topk_min": 0.99609375,
+      "fp32_exact_agreement": 0.9912149688075403,
+      "min_nv": 17168,
+      "max_nv": 130066,
+      "mean_nv": 55503.69927536232
+    },
+    "long_gt64k": {
+      "rows": 5856,
+      "native_topk_agreement": 0.9993509594859973,
+      "native_topk_min": 0.99609375,
+      "fp32_exact_agreement": 0.9905992518357241,
+      "min_nv": 71600,
+      "max_nv": 130066,
+      "mean_nv": 100077.03125
+    },
+    "late_gt96k": {
+      "rows": 2928,
+      "native_topk_agreement": 0.9993406201972336,
+      "native_topk_min": 0.99658203125,
+      "fp32_exact_agreement": 0.9903681187030396,
+      "min_nv": 103856,
+      "max_nv": 130066,
+      "mean_nv": 116456.9375
+    }
+  },
+  "prefix_bins": {
+    "16-32K": {
+      "lin1": {
+        "rows": 8052,
+        "saturated_rows": 0,
+        "recall": 0.7184443694113264,
+        "iou": 0.5727468044355627,
+        "cost": 1,
+        "mean_nv": 24747.303030303032,
+        "mean_candidates": 0
+      },
+      "misa4": {
+        "rows": 8052,
+        "saturated_rows": 0,
+        "recall": 0.5550095036559239,
+        "iou": 0.3964828485844406,
+        "cost": 4.063713095152089,
+        "mean_nv": 24747.303030303032,
+        "mean_candidates": 0
+      },
+      "misa8": {
+        "rows": 8052,
+        "saturated_rows": 0,
+        "recall": 0.6669515580368232,
+        "iou": 0.5096111584993457,
+        "cost": 8.063713095152089,
+        "mean_nv": 24747.303030303032,
+        "mean_candidates": 0
+      },
+      "misa16": {
+        "rows": 8052,
+        "saturated_rows": 0,
+        "recall": 0.782470703125,
+        "iou": 0.6483199189791004,
+        "cost": 16.06371309515209,
+        "mean_nv": 24747.303030303032,
+        "mean_candidates": 0
+      },
+      "lin2_k4096": {
+        "rows": 8052,
+        "saturated_rows": 0,
+        "recall": 0.9042341115755402,
+        "iou": 0.8385409794719041,
+        "cost": 11.592831052297097,
+        "mean_nv": 24747.303030303032,
+        "mean_candidates": 4096,
+        "proposal_recall": 0.9042410246483793
+      },
+      "misa2_h8_k4096": {
+        "rows": 8052,
+        "saturated_rows": 0,
+        "recall": 0.8633417697078366,
+        "iou": 0.7705679315852998,
+        "cost": 18.656544147449186,
+        "mean_nv": 24747.303030303032,
+        "mean_candidates": 4096,
+        "proposal_recall": 0.8633424973997144
+      },
+      "hisa_k4096": {
+        "rows": 8052,
+        "saturated_rows": 0,
+        "recall": 0.7102138710685233,
+        "iou": 0.566681851365754,
+        "cost": 11.23376862775555,
+        "mean_nv": 24747.303030303032,
+        "mean_candidates": 4150.0173869846,
+        "proposal_recall": 0.7102138710685233
+      },
+      "lin2_k8192": {
+        "rows": 8052,
+        "saturated_rows": 0,
+        "recall": 0.9771527793948709,
+        "iou": 0.9588714654539865,
+        "cost": 22.185662104594194,
+        "mean_nv": 24747.303030303032,
+        "mean_candidates": 8192,
+        "proposal_recall": 0.9773309426229508
+      },
+      "misa2_h8_k8192": {
+        "rows": 8052,
+        "saturated_rows": 0,
+        "recall": 0.9659111527027446,
+        "iou": 0.9375205615682539,
+        "cost": 29.249375199746282,
+        "mean_nv": 24747.303030303032,
+        "mean_candidates": 8192,
+        "proposal_recall": 0.9659556631892697
+      },
+      "hisa_k8192": {
+        "rows": 8052,
+        "saturated_rows": 0,
+        "recall": 0.8630417787312158,
+        "iou": 0.7733221542385114,
+        "cost": 21.77886978044806,
+        "mean_nv": 24747.303030303032,
+        "mean_candidates": 8227.56135121709,
+        "proposal_recall": 0.8630418393722057
+      },
+      "lin2_k16384": {
+        "rows": 8052,
+        "saturated_rows": 0,
+        "recall": 0.9973351317025273,
+        "iou": 0.9948431044143697,
+        "cost": 43.37132420918839,
+        "mean_nv": 24747.303030303032,
+        "mean_candidates": 16384,
+        "proposal_recall": 0.9978550675492114
+      },
+      "misa2_h8_k16384": {
+        "rows": 8052,
+        "saturated_rows": 0,
+        "recall": 0.996286770270585,
+        "iou": 0.9928303556458848,
+        "cost": 50.435037304340476,
+        "mean_nv": 24747.303030303032,
+        "mean_candidates": 16384,
+        "proposal_recall": 0.9967051324593269
+      },
+      "hisa_k16384": {
+        "rows": 8052,
+        "saturated_rows": 0,
+        "recall": 0.9646594013909587,
+        "iou": 0.9361431951037075,
+        "cost": 42.8265632863575,
+        "mean_nv": 24747.303030303032,
+        "mean_candidates": 16366.212121212122,
+        "proposal_recall": 0.9647321099377484
+      }
+    },
+    "32-64K": {
+      "lin1": {
+        "rows": 2928,
+        "saturated_rows": 0,
+        "recall": 0.7010886604017247,
+        "iou": 0.5534411412291812,
+        "cost": 1,
+        "mean_nv": 50937.125,
+        "mean_candidates": 0
+      },
+      "misa4": {
+        "rows": 2928,
+        "saturated_rows": 0,
+        "recall": 0.48722514168160863,
+        "iou": 0.3383782885582573,
+        "cost": 4.063450773870728,
+        "mean_nv": 50937.125,
+        "mean_candidates": 0
+      },
+      "misa8": {
+        "rows": 2928,
+        "saturated_rows": 0,
+        "recall": 0.6246282858926742,
+        "iou": 0.4663187058482595,
+        "cost": 8.063450773870727,
+        "mean_nv": 50937.125,
+        "mean_candidates": 0
+      },
+      "misa16": {
+        "rows": 2928,
+        "saturated_rows": 0,
+        "recall": 0.7561475409836066,
+        "iou": 0.6151857530293471,
+        "cost": 16.063450773870727,
+        "mean_nv": 50937.125,
+        "mean_candidates": 0
+      },
+      "lin2_k4096": {
+        "rows": 2928,
+        "saturated_rows": 0,
+        "recall": 0.8858582543545082,
+        "iou": 0.8118196489495694,
+        "cost": 6.146423163851513,
+        "mean_nv": 50937.125,
+        "mean_candidates": 4096,
+        "proposal_recall": 0.8858634239988901
+      },
+      "misa2_h8_k4096": {
+        "rows": 2928,
+        "saturated_rows": 0,
+        "recall": 0.8165359913977117,
+        "iou": 0.7071474906451699,
+        "cost": 13.209873937722241,
+        "mean_nv": 50937.125,
+        "mean_candidates": 4096,
+        "proposal_recall": 0.8165368252113218
+      },
+      "hisa_k4096": {
+        "rows": 2928,
+        "saturated_rows": 0,
+        "recall": 0.6773296418737192,
+        "iou": 0.5329522763609212,
+        "cost": 5.717795099661534,
+        "mean_nv": 50937.125,
+        "mean_candidates": 4152.25068306011,
+        "proposal_recall": 0.6773296418737192
+      },
+      "lin2_k8192": {
+        "rows": 2928,
+        "saturated_rows": 0,
+        "recall": 0.9643321219689208,
+        "iou": 0.9381714125858277,
+        "cost": 11.292846327703026,
+        "mean_nv": 50937.125,
+        "mean_candidates": 8192,
+        "proposal_recall": 0.9644628639429644
+      },
+      "misa2_h8_k8192": {
+        "rows": 2928,
+        "saturated_rows": 0,
+        "recall": 0.936218928769638,
+        "iou": 0.8885591369793537,
+        "cost": 18.356297101573755,
+        "mean_nv": 50937.125,
+        "mean_candidates": 8192,
+        "proposal_recall": 0.9362347712282275
+      },
+      "hisa_k8192": {
+        "rows": 2928,
+        "saturated_rows": 0,
+        "recall": 0.8187095767161885,
+        "iou": 0.7164295995463343,
+        "cost": 10.862185971237363,
+        "mean_nv": 50937.125,
+        "mean_candidates": 8246.633196721312,
+        "proposal_recall": 0.8187099102416325
+      },
+      "lin2_k16384": {
+        "rows": 2928,
+        "saturated_rows": 0,
+        "recall": 0.9902412122716018,
+        "iou": 0.9823100449317087,
+        "cost": 21.585692655406053,
+        "mean_nv": 50937.125,
+        "mean_candidates": 16384,
+        "proposal_recall": 0.9906884698919911
+      },
+      "misa2_h8_k16384": {
+        "rows": 2928,
+        "saturated_rows": 0,
+        "recall": 0.9859490733329064,
+        "iou": 0.9739879573029007,
+        "cost": 28.64914342927678,
+        "mean_nv": 50937.125,
+        "mean_candidates": 16384,
+        "proposal_recall": 0.9861715348040472
+      },
+      "hisa_k16384": {
+        "rows": 2928,
+        "saturated_rows": 0,
+        "recall": 0.9124232224427937,
+        "iou": 0.8548119411587229,
+        "cost": 21.147342544383747,
+        "mean_nv": 50937.125,
+        "mean_candidates": 16432.512978142076,
+        "proposal_recall": 0.9124645795978483
+      }
+    },
+    "64-96K": {
+      "lin1": {
+        "rows": 2928,
+        "saturated_rows": 0,
+        "recall": 0.6877037840462773,
+        "iou": 0.5392859123786958,
+        "cost": 1,
+        "mean_nv": 83697.125,
+        "mean_candidates": 0
+      },
+      "misa4": {
+        "rows": 2928,
+        "saturated_rows": 0,
+        "recall": 0.44029927905140026,
+        "iou": 0.3025166835522322,
+        "cost": 4.062702273226231,
+        "mean_nv": 83697.125,
+        "mean_candidates": 0
+      },
+      "misa8": {
+        "rows": 2928,
+        "saturated_rows": 0,
+        "recall": 0.5896543075478142,
+        "iou": 0.4340117952653005,
+        "cost": 8.06270227322623,
+        "mean_nv": 83697.125,
+        "mean_candidates": 0
+      },
+      "misa16": {
+        "rows": 2928,
+        "saturated_rows": 0,
+        "recall": 0.7356824197404371,
+        "iou": 0.5908055117692483,
+        "cost": 16.062702273226233,
+        "mean_nv": 83697.125,
+        "mean_candidates": 0
+      },
+      "lin2_k4096": {
+        "rows": 2928,
+        "saturated_rows": 0,
+        "recall": 0.8680668398330772,
+        "iou": 0.7869815951706082,
+        "cost": 4.132055013837094,
+        "mean_nv": 83697.125,
+        "mean_candidates": 4096,
+        "proposal_recall": 0.868072176240181
+      },
+      "misa2_h8_k4096": {
+        "rows": 2928,
+        "saturated_rows": 0,
+        "recall": 0.7737918707842384,
+        "iou": 0.6563448671468466,
+        "cost": 11.194757287063325,
+        "mean_nv": 83697.125,
+        "mean_candidates": 4096,
+        "proposal_recall": 0.7737918707842384
+      },
+      "hisa_k4096": {
+        "rows": 2928,
+        "saturated_rows": 0,
+        "recall": 0.6618902487832992,
+        "iou": 0.520284363411944,
+        "cost": 3.6687531074895823,
+        "mean_nv": 83697.125,
+        "mean_candidates": 4143.376366120218,
+        "proposal_recall": 0.6618902487832992
+      },
+      "lin2_k8192": {
+        "rows": 2928,
+        "saturated_rows": 0,
+        "recall": 0.9504421213285519,
+        "iou": 0.916130425388488,
+        "cost": 7.264110027674188,
+        "mean_nv": 83697.125,
+        "mean_candidates": 8192,
+        "proposal_recall": 0.9505541858777322
+      },
+      "misa2_h8_k8192": {
+        "rows": 2928,
+        "saturated_rows": 0,
+        "recall": 0.9010058126814379,
+        "iou": 0.8376035009553116,
+        "cost": 14.32681230090042,
+        "mean_nv": 83697.125,
+        "mean_candidates": 8192,
+        "proposal_recall": 0.9010163187329235
+      },
+      "hisa_k8192": {
+        "rows": 2928,
+        "saturated_rows": 0,
+        "recall": 0.7944632775145151,
+        "iou": 0.6891837916806608,
+        "cost": 6.799571291200396,
+        "mean_nv": 83697.125,
+        "mean_candidates": 8237.75887978142,
+        "proposal_recall": 0.7944632775145151
+      },
+      "lin2_k16384": {
+        "rows": 2928,
+        "saturated_rows": 0,
+        "recall": 0.9823348248591188,
+        "iou": 0.9690752876328401,
+        "cost": 13.528220055348376,
+        "mean_nv": 83697.125,
+        "mean_candidates": 16384,
+        "proposal_recall": 0.9827023698983948
+      },
+      "misa2_h8_k16384": {
+        "rows": 2928,
+        "saturated_rows": 0,
+        "recall": 0.9680099070397883,
+        "iou": 0.9444581499068977,
+        "cost": 20.590922328574607,
+        "mean_nv": 83697.125,
+        "mean_candidates": 16384,
+        "proposal_recall": 0.9681716668801229
+      },
+      "hisa_k16384": {
+        "rows": 2928,
+        "saturated_rows": 0,
+        "recall": 0.8842129733393101,
+        "iou": 0.8160639123995013,
+        "cost": 13.060505673955756,
+        "mean_nv": 83697.125,
+        "mean_candidates": 16425.60587431694,
+        "proposal_recall": 0.8842546640198088
+      }
+    },
+    "96-128K": {
+      "lin1": {
+        "rows": 2928,
+        "saturated_rows": 0,
+        "recall": 0.6769834424628586,
+        "iou": 0.5266698065134473,
+        "cost": 1,
+        "mean_nv": 116456.9375,
+        "mean_candidates": 0
+      },
+      "misa4": {
+        "rows": 2928,
+        "saturated_rows": 0,
+        "recall": 0.3631376672963627,
+        "iou": 0.24384983813697636,
+        "cost": 4.062924546680613,
+        "mean_nv": 116456.9375,
+        "mean_candidates": 0
+      },
+      "misa8": {
+        "rows": 2928,
+        "saturated_rows": 0,
+        "recall": 0.5459749815893955,
+        "iou": 0.39337606737241093,
+        "cost": 8.062924546680613,
+        "mean_nv": 116456.9375,
+        "mean_candidates": 0
+      },
+      "misa16": {
+        "rows": 2928,
+        "saturated_rows": 0,
+        "recall": 0.7089288430135758,
+        "iou": 0.5588162133862078,
+        "cost": 16.062924546680613,
+        "mean_nv": 116456.9375,
+        "mean_candidates": 0
+      },
+      "lin2_k4096": {
+        "rows": 2928,
+        "saturated_rows": 0,
+        "recall": 0.8557937705451674,
+        "iou": 0.7688574032643501,
+        "cost": 3.2509951371510177,
+        "mean_nv": 116456.9375,
+        "mean_candidates": 4096,
+        "proposal_recall": 0.8557957716978313
+      },
+      "misa2_h8_k4096": {
+        "rows": 2928,
+        "saturated_rows": 0,
+        "recall": 0.7244299383111339,
+        "iou": 0.5968002348089078,
+        "cost": 10.313919683831632,
+        "mean_nv": 116456.9375,
+        "mean_candidates": 4096,
+        "proposal_recall": 0.7244299383111339
+      },
+      "hisa_k4096": {
+        "rows": 2928,
+        "saturated_rows": 0,
+        "recall": 0.639219357016308,
+        "iou": 0.49670647189160805,
+        "cost": 2.771199806133927,
+        "mean_nv": 116456.9375,
+        "mean_candidates": 4132.085040983607,
+        "proposal_recall": 0.639219357016308
+      },
+      "lin2_k8192": {
+        "rows": 2928,
+        "saturated_rows": 0,
+        "recall": 0.940765547622097,
+        "iou": 0.9006021853783213,
+        "cost": 5.5019902743020355,
+        "mean_nv": 116456.9375,
+        "mean_candidates": 8192,
+        "proposal_recall": 0.9408507633730362
+      },
+      "misa2_h8_k8192": {
+        "rows": 2928,
+        "saturated_rows": 0,
+        "recall": 0.8583250619023224,
+        "iou": 0.7759587653829301,
+        "cost": 12.564914820982649,
+        "mean_nv": 116456.9375,
+        "mean_candidates": 8192,
+        "proposal_recall": 0.8583283971567623
+      },
+      "hisa_k8192": {
+        "rows": 2928,
+        "saturated_rows": 0,
+        "recall": 0.7708998716594092,
+        "iou": 0.6607012339456326,
+        "cost": 5.020176889242929,
+        "mean_nv": 116456.9375,
+        "mean_candidates": 8224.412909836066,
+        "proposal_recall": 0.7709000384221312
+      },
+      "lin2_k16384": {
+        "rows": 2928,
+        "saturated_rows": 0,
+        "recall": 0.9762216369962432,
+        "iou": 0.9588636699658708,
+        "cost": 10.003980548604071,
+        "mean_nv": 116456.9375,
+        "mean_candidates": 16384,
+        "proposal_recall": 0.9765271463029371
+      },
+      "misa2_h8_k16384": {
+        "rows": 2928,
+        "saturated_rows": 0,
+        "recall": 0.9397979903090847,
+        "iou": 0.8989208058364065,
+        "cost": 17.066905095284685,
+        "mean_nv": 116456.9375,
+        "mean_candidates": 16384,
+        "proposal_recall": 0.939881371670082
+      },
+      "hisa_k16384": {
+        "rows": 2928,
+        "saturated_rows": 0,
+        "recall": 0.8595951267930327,
+        "iou": 0.7818403389152346,
+        "cost": 9.516449343759254,
+        "mean_nv": 116456.9375,
+        "mean_candidates": 16406.008538251364,
+        "proposal_recall": 0.8596328151682036
+      }
+    }
+  },
+  "notes": [
+    "Capture manifests record the checkpoint for each length. The archived 64K and 128K captures use DeepSeek-V3.2-Exp.",
+    "64K and 128K prompts follow the same domain recipe but are not identical text/prefix extensions. Chunk sizes differ (8192 vs 2048).",
+    "Mechanism signatures: original 32-row linspace sample, equal file means, native captured Top-2048 reference.",
+    "Proposal comparisons: filter the same 32 sampled rows by visible prefix>16384; reference is Top-2048 of production_scores.",
+    "rho_a,p is Pearson; rho_PD,ND is the original ordinal-rank Spearman implementation (ties not averaged).",
+    "The mechanism table includes early prefixes. The long and late subsets isolate longer visible prefixes.",
+    "Offline replay measures retrieval on exact-model states; downstream accuracy and latency are separate metrics.",
+    "This comparison uses 64K captures only; Figure 6(b) combines 32K and 64K captures.",
+    "Cost is scoring arithmetic only, not wall-clock latency. HISA is charged for realized candidates, including forced boundary blocks."
+  ]
+}

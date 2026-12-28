@@ -1,0 +1,41 @@
+{
+  "device": "NVIDIA H20",
+  "iters": 20,
+  "note": "Indexer-level end-to-end: quantized Q/K inputs to Top-K output; model projections, RoPE, cache insertion, scheduler, and HTTP are excluded. speedup > 1 means two-stage is faster.",
+  "onestage_fold_requested": false,
+  "onestage_version": "onestage-fold-v1",
+  "prefill": {
+    "baseline_ms": {
+      "max_ms": 26.773279190063477,
+      "mean_ms": 26.591969680786132,
+      "median_ms": 26.579264640808105,
+      "min_ms": 26.385055541992188,
+      "p90_ms": 26.735807418823242
+    },
+    "budget": 1024,
+    "capture": "synthetic(rows=8192, entries=65536)",
+    "dim": 128,
+    "entries": 65536,
+    "final_topk_kernel": "auto-production",
+    "heads": 64,
+    "local_candidate_interface": "stage1-topb-int32-local",
+    "rows": 8192,
+    "speedup_twostage_vs_baseline": 7.417612738212632,
+    "stage2_kernel": "triton-ready(dot=fp8)",
+    "topb_kernel": "production",
+    "topk": 512,
+    "twostage_ms": {
+      "max_ms": 3.6014719009399414,
+      "mean_ms": 3.5837215900421144,
+      "median_ms": 3.5832639932632446,
+      "min_ms": 3.5726399421691895,
+      "p90_ms": 3.589087963104248
+    },
+    "twostage_vs_baseline_recall": 0.7120361328125
+  },
+  "stage2_triton_status": "triton-ready(dot=auto-not-yet-launched)",
+  "topb_status": "production-ready",
+  "torch": "2.11.0+cu130",
+  "triton_status": "triton-ready(rm=1,m=64,n=128,w=4,s=2,fold=sharded(d=32,h=8,w=4))",
+  "warmup": 3
+}

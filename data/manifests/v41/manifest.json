@@ -1,0 +1,61 @@
+{
+  "schema_version": 2,
+  "model": "/path/to/DeepSeek-V4.1-Flash",
+  "model_config": {
+    "model_type": "deepseek_v41",
+    "text_model_type": "deepseek_v41",
+    "index_n_heads": 32,
+    "index_head_dim": 128,
+    "index_topk": 512,
+    "index_source_layer_ids": [
+      2,
+      8,
+      14,
+      20,
+      24,
+      28,
+      32,
+      36
+    ],
+    "candidate_source_layer_id": 20,
+    "candidate_topk_blocks": 2048,
+    "candidate_block_size": 8,
+    "vocab_size": 129280
+  },
+  "dataset": "data/dsv41_diverse_capture_eq64k.jsonl",
+  "dataset_sha256": "47bc5e361ac14ebc3d614becca177e9bd3762a0277cbf4da582aa02fdc1241e3",
+  "prompts": [
+    "prompt_books_plen065536",
+    "prompt_papers_plen065536",
+    "prompt_meetings_plen065536",
+    "prompt_news_plen065536",
+    "prompt_wiki_qa_plen065536",
+    "prompt_gov_report_plen065536",
+    "prompt_dialogue_plen065536",
+    "prompt_zh_qa_plen065536",
+    "prompt_zh_legal_plen065536",
+    "prompt_code_completion_plen065536",
+    "prompt_code_repo_plen065536",
+    "prompt_math_plen065536"
+  ],
+  "capture": "eager batch=1 chunked prefill; rank-0 production kernel operands",
+  "engine_args": {
+    "model": "/path/to/DeepSeek-V4.1-Flash",
+    "tensor_parallel_size": 8,
+    "gpu_memory_utilization": 0.92,
+    "max_model_len": 65537,
+    "max_num_batched_tokens": 8192,
+    "max_num_seqs": 1,
+    "enable_chunked_prefill": true,
+    "enable_prefix_caching": false,
+    "enforce_eager": true,
+    "seed": 0,
+    "disable_log_stats": true,
+    "attention_config": {
+      "indexer_kv_dtype": "fp8"
+    },
+    "skip_tokenizer_init": false
+  },
+  "vllm_commit": "c9d909e802a39292f54101bff8a36096761ea605",
+  "note": "This V4.1 vLLM branch is experimental. Captures are for retrieval fidelity, not latency claims."
+}
